@@ -1,8 +1,8 @@
 -- @description Strip Buddy (track presets window)
 -- @author ReNo Mellow
--- @version 1.31
--- @about Fenêtre à 2 onglets : appliquer ses « strips » favoris aux pistes sélectionnées (nom, tag, couleur, icône, layout, entrée / record output, sorties, pan mode, metering, FX chain, FX d'entrée, enveloppes, items, normalisation, groupe) et les configurer. Nécessite ReaImGui.
--- @changelog Display dockable : clic droit sur la barre > « Dock in REAPER docker » (cocher / décocher), état retenu au prochain lancement
+-- @version 1.32
+-- @about Fenêtre à 2 onglets : appliquer ses « strips » favoris aux pistes sélectionnées (nom, tag, couleur, icône, layout, entrée / record output, sorties, pan mode, metering, FX chain, FX d'entrée, board de Board Buddy, enveloppes, items, normalisation, groupe) et les configurer. Nécessite ReaImGui.
+-- @changelog Nouvelle colonne Board : applique un board sauvegardé de Board Buddy (avec sa FX chain, qui remplace les FX de la piste) ; grisée si Board Buddy n'est pas installé
 -- @provides
 --   [main] ReNo Mellow - Strip Buddy - Display.lua
 --   [data] Data/toolbar_icons/ReNo_StripBuddy.png > toolbar_icons/ReNo_StripBuddy.png
@@ -148,7 +148,7 @@
 -- ReaImGui check
 --------------------------------------------------------------------------------
 local SCRIPT_TITLE = "ReNo Mellow - Strip Buddy"
-local VERSION = "1.31"
+local VERSION = "1.32"
 
 if not reaper.ImGui_GetBuiltinPath then
   reaper.MB("This script needs the ReaImGui extension.\n\n" ..
@@ -285,6 +285,58 @@ local function trim(s) return ((s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 local function nonempty(s) s = trim(s); if s == "" then return nil end return s end
 local function basename(p) return (p or ""):match("([^/\\]+)$") or p end
 local function norm_path(p) return (p or ""):gsub("\\", "/") end
+
+--------------------------------------------------------------------------------
+-- Board Buddy (optional): its library applies the saved boards of the "Board" column
+--------------------------------------------------------------------------------
+local BB_LIB_OK = false
+local BB_TRIED = 0
+local function load_board_buddy()
+  if BB_LIB_OK then return true end
+  if reaper.time_precise() - BB_TRIED < 2 then return false end   -- not looked up every frame
+  BB_TRIED = reaper.time_precise()
+  local cands = {}
+  local root = reaper.GetExtState("ReNoMellow_BoardBuddy", "root")
+  if root ~= "" then cands[#cands + 1] = root end
+  cands[#cands + 1] = RES .. "/Scripts/ReNo_Mellow/BoardBuddy/"
+  cands[#cands + 1] = RES .. "/Scripts/ReNo Mellow Scripts/BoardBuddy/"
+  for _, d in ipairs(cands) do
+    local f = d .. "BB_lib.lua"
+    if reaper.file_exists(f) then
+      local ok = pcall(dofile, f)
+      if ok and BB and BB.put_saved_name then BB_LIB_OK = true; return true end
+    end
+  end
+  return false
+end
+
+local BOARDS_DIR = RES .. "/Data/ReNo_BoardBuddy/boards/"
+local boards_cache, boards_t = {}, -10
+-- saved boards { name, chain } (list read again every 2 s at most)
+local function list_boards()
+  if reaper.time_precise() - boards_t < 2 then return boards_cache end
+  boards_t = reaper.time_precise()
+  local out, i = {}, 0
+  while true do
+    local f = reaper.EnumerateFiles(BOARDS_DIR, i)
+    if not f then break end
+    i = i + 1
+    if f:match("%.bbboard$") then
+      local e = { name = f:gsub("%.bbboard$", "") }
+      local fh = io.open(BOARDS_DIR .. f, "r")
+      if fh then e.chain = (fh:read("l") or ""):match("chain=1") ~= nil; fh:close() end
+      out[#out + 1] = e
+    end
+  end
+  table.sort(out, function(a, b) return a.name:lower() < b.name:lower() end)
+  boards_cache = out
+  return out
+end
+
+local function board_has_chain(name)
+  for _, b in ipairs(list_boards()) do if b.name == name then return b.chain end end
+  return false
+end
 
 local function utf8_sub(s, n)
   local ok, res = pcall(function()
@@ -833,6 +885,14 @@ local function apply_strip(s)
     -- 8 : FX chain and input FX chain (added after the existing FX, or replacing them)
     if s.fxchain then add_fxchain(tr, s.fxchain, warn, false, s.fxchain_replace) end
     if s.fxin then add_fxchain(tr, s.fxin, warn, true, s.fxin_replace) end
+    -- 8c : Board Buddy board (a board saved with its FX chain replaces the track's FX)
+    if s.board then
+      if not load_board_buddy() then
+        warn["Board Buddy is not installed: board \"" .. s.board .. "\" skipped."] = true
+      elseif not BB.put_saved_name(tr, s.board) then
+        warn["Saved board not found: " .. s.board .. "."] = true
+      end
+    end
     -- 9 : envelopes (existing ones made visible now, missing ones created below)
     for _, d in ipairs(want_env) do
       local env = reaper.GetTrackEnvelopeByChunkName(tr, "<" .. d.chunk)
@@ -968,6 +1028,7 @@ local function describe(s)
   add("Metering", sum_meter(s.meter))
   add("FX chain", s.fxchain and (basename(s.fxchain) .. (s.fxchain_replace and " (replace)" or " (add)")))
   add("Input FX", s.fxin and (basename(s.fxin) .. (s.fxin_replace and " (replace)" or " (add)")))
+  add("Board", s.board and (s.board .. (board_has_chain(s.board) and " (+ FX chain, replaces the FX)" or "")))
   add("Envelopes", sum_envs(s.envelopes))
   add("Item name", s.item_name)
   add("Normalize", sum_norm(s.normalize))
@@ -1816,6 +1877,33 @@ local function draw_row(i, s)
   fx_cell("fxchain", "fxchain_replace", "fx", "Choose an FX chain")
   fx_cell("fxin", "fxin_replace", "fxin", "Choose an input FX chain")
 
+  -- 8c Board Buddy board (saved boards of Board Buddy)
+  ImGui.TableNextColumn(ctx)
+  if not load_board_buddy() then
+    ImGui.BeginDisabled(ctx)
+    ImGui.Button(ctx, (s.board or "-") .. "##bbd", -FLT_MIN)
+    ImGui.EndDisabled(ctx)
+    if ImGui.IsItemHovered(ctx, ImGui.HoveredFlags_AllowWhenDisabled) then
+      ImGui.SetTooltip(ctx, "Install Board Buddy to use boards.")
+    end
+  else
+    local sum = s.board and (s.board .. (board_has_chain(s.board) and " +FX" or "")) or ""
+    if cell_popup_button("bbd", sum) then
+      ImGui.TextDisabled(ctx, "Board Buddy board:")
+      if ImGui.Selectable(ctx, "(none)", s.board == nil) then s.board = nil; mark() end
+      local list = list_boards()
+      if #list == 0 then ImGui.TextDisabled(ctx, "No saved board yet: save one in Board Buddy (Board menu).") end
+      for _, b in ipairs(list) do
+        if ImGui.Selectable(ctx, b.name .. (b.chain and "   [+ FX chain]" or "") .. "##b_" .. b.name, s.board == b.name) then
+          s.board = b.name; mark()
+        end
+      end
+      ImGui.Separator(ctx)
+      ImGui.TextDisabled(ctx, "A board saved with its FX chain replaces the FX of the track\n(and the FX chain of this strip).")
+      ImGui.EndPopup(ctx)
+    end
+  end
+
   -- 9 envelopes
   ImGui.TableNextColumn(ctx)
   if cell_popup_button("env", sum_envs(s.envelopes)) then
@@ -1923,7 +2011,7 @@ end
 
 local COLUMNS = {
   { "#", 24 }, { "Strip name *", 130 }, { "Track name", 110 }, { "Tag", 44 }, { "Tag 2", 44 }, { "Colour", 52 },
-  { "Icon", 130 }, { "Layout", 100 }, { "Record input", 150 }, { "Output", 130 }, { "Pan mode", 130 }, { "Metering", 120 }, { "FX chain", 150 }, { "Input FX chain", 150 },
+  { "Icon", 130 }, { "Layout", 100 }, { "Record input", 150 }, { "Output", 130 }, { "Pan mode", 130 }, { "Metering", 120 }, { "FX chain", 150 }, { "Input FX chain", 150 }, { "Board", 130 },
   { "Envelopes", 110 }, { "Item name", 110 }, { "Normalize", 130 }, { "Group", 130 }, { "", 100 },
 }
 

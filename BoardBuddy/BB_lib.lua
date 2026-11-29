@@ -15,12 +15,16 @@
 
 local r = reaper
 BB = BB or {}
-BB.VERSION = "1.0"
+BB.VERSION = "1.1"
 BB.S = "ReNoMellow_BoardBuddy"
 BB.RT = "ReNoMellow_BoardBuddy_RT"
 BB.ROOT = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
 BB.P_EXT = "P_EXT:ReNoBoardBuddy"
 BB.NK, BB.NS = 16, 8
+-- where Board Buddy is installed, for other scripts (Strip Buddy loads saved boards through this library)
+if r.GetExtState("ReNoMellow_BoardBuddy", "root") ~= BB.ROOT then
+  r.SetExtState("ReNoMellow_BoardBuddy", "root", BB.ROOT, true)
+end
 BB.FILES = {
   main = "ReNo Mellow - Board Buddy.lua",
   display = "ReNo Mellow - Board Buddy - Display.lua",
@@ -832,6 +836,21 @@ function BB.read_lib(file)
   return nil
 end
 
+-- puts saved board d (read_lib) on track tr: its FX chain (if saved) replaces the track's FX,
+-- then the board finds its FX on the track. No undo block: the caller makes one.
+function BB.put_saved(tr, d)
+  if d.chain then BB.set_chain(tr, d.chain) end
+  BB.save_track(tr, BB.remap_board(tr, fix(d.board)))
+end
+
+-- for other scripts (Strip Buddy): saved board by name on track tr; false if not found
+function BB.put_saved_name(tr, name)
+  local d = BB.read_lib(BB.lib_path(name))
+  if not d then return false end
+  BB.put_saved(tr, d)
+  return true
+end
+
 -- loads a saved board on the board shown (+ the other selected tracks); a saved FX chain
 -- replaces the FX chain of those tracks
 function BB.load_lib(c, file)
@@ -843,10 +862,7 @@ function BB.load_lib(c, file)
   if c.glob then
     BB.save_global(BB.remap_board(c.ftr, b))
   else
-    for _, tr in ipairs(BB.targets(c)) do
-      if d.chain then BB.set_chain(tr, d.chain) end
-      BB.save_track(tr, BB.remap_board(tr, b))
-    end
+    for _, tr in ipairs(BB.targets(c)) do BB.put_saved(tr, d) end
   end
   r.PreventUIRefresh(-1)
   r.Undo_EndBlock("Board Buddy: load board " .. (d.name or ""), -1)
