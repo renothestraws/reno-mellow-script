@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons RM Teal (147 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons RM Teal (151 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.0
+-- @version 1.1
 -- @metapackage
--- @about Jeu de 147 icônes de barre d'outils assorti au thème Default 7.0 RM Teal : tuiles plates à 3 états (repos et survol gris RM, allumé vert RM #6CD9C7 avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording et Tool Buddy. Fichiers toolbar_icons_rmt_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Première version : 147 icônes RM Teal (toolbar_icons_rmt_)
+-- @about Jeu de 151 icônes de barre d'outils assorti au thème Default 7.0 RM Teal : tuiles plates à 3 états (repos et survol gris RM, allumé vert RM #6CD9C7 avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording et Tool Buddy. Fichiers toolbar_icons_rmt_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de 4 icônes : phase_align (Phase Align), correct_clicks (Correct Pop and clicks), crossfade_editor (Crossfade editor), dynamic_split (Dynamic split)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_add.png > toolbar_icons/toolbar_icons_rmt_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_auto_crossfade.png > toolbar_icons/toolbar_icons_rmt_auto_crossfade.png
@@ -446,3 +446,15 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_warning.png > toolbar_icons/200/toolbar_icons_rmt_warning.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_zoom_in.png > toolbar_icons/200/toolbar_icons_rmt_zoom_in.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_zoom_out.png > toolbar_icons/200/toolbar_icons_rmt_zoom_out.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_phase_align.png > toolbar_icons/toolbar_icons_rmt_phase_align.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_correct_clicks.png > toolbar_icons/toolbar_icons_rmt_correct_clicks.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_crossfade_editor.png > toolbar_icons/toolbar_icons_rmt_crossfade_editor.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_phase_align.png > toolbar_icons/150/toolbar_icons_rmt_phase_align.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_correct_clicks.png > toolbar_icons/150/toolbar_icons_rmt_correct_clicks.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_crossfade_editor.png > toolbar_icons/150/toolbar_icons_rmt_crossfade_editor.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_phase_align.png > toolbar_icons/200/toolbar_icons_rmt_phase_align.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_correct_clicks.png > toolbar_icons/200/toolbar_icons_rmt_correct_clicks.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_crossfade_editor.png > toolbar_icons/200/toolbar_icons_rmt_crossfade_editor.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_dynamic_split.png > toolbar_icons/toolbar_icons_rmt_dynamic_split.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_dynamic_split.png > toolbar_icons/150/toolbar_icons_rmt_dynamic_split.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_dynamic_split.png > toolbar_icons/200/toolbar_icons_rmt_dynamic_split.png

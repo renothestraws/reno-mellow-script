@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons (143 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons (147 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.0
+-- @version 1.1
 -- @metapackage
--- @about Jeu de 143 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Première version : 143 icônes (arrangement, marqueurs, pistes, Edit Tools, éditeur MIDI, CC, REABACK, génériques)
+-- @about Jeu de 147 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de 4 icônes : phase_align (Phase Align), correct_clicks (Correct Pop and clicks), crossfade_editor (Crossfade editor), dynamic_split (Dynamic split)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_reno_add.png > toolbar_icons/toolbar_icons_reno_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_auto_crossfade.png > toolbar_icons/toolbar_icons_reno_auto_crossfade.png
@@ -434,6 +434,18 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_warning.png > toolbar_icons/200/toolbar_icons_reno_warning.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_zoom_in.png > toolbar_icons/200/toolbar_icons_reno_zoom_in.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_zoom_out.png > toolbar_icons/200/toolbar_icons_reno_zoom_out.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_phase_align.png > toolbar_icons/toolbar_icons_reno_phase_align.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_correct_clicks.png > toolbar_icons/toolbar_icons_reno_correct_clicks.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_crossfade_editor.png > toolbar_icons/toolbar_icons_reno_crossfade_editor.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_phase_align.png > toolbar_icons/150/toolbar_icons_reno_phase_align.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_correct_clicks.png > toolbar_icons/150/toolbar_icons_reno_correct_clicks.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_crossfade_editor.png > toolbar_icons/150/toolbar_icons_reno_crossfade_editor.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_phase_align.png > toolbar_icons/200/toolbar_icons_reno_phase_align.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_correct_clicks.png > toolbar_icons/200/toolbar_icons_reno_correct_clicks.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_crossfade_editor.png > toolbar_icons/200/toolbar_icons_reno_crossfade_editor.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_dynamic_split.png > toolbar_icons/toolbar_icons_reno_dynamic_split.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_dynamic_split.png > toolbar_icons/150/toolbar_icons_reno_dynamic_split.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_dynamic_split.png > toolbar_icons/200/toolbar_icons_reno_dynamic_split.png
 
 -- Méta-paquet : ce fichier n'est pas installé, il décrit seulement le jeu d'icônes.
 -- Les icônes se choisissent dans REAPER : clic droit sur une barre d'outils > Customize toolbar > Icon.
