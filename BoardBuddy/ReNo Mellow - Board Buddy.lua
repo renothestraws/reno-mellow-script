@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - Board Buddy
 -- @author ReNo Mellow
--- @version 1.0
+-- @version 1.1
 -- @about Pedal board / channel strip par piste au look RM : 16 potards + 8 switches (pages A/B) qui affichent les paramètres de plug-ins choisis, pour la dernière piste touchée ; board global (FX du master, chaîne de monitoring, actions) ; 27 actions isolées (Knob 01-16, Switch 01-08, A/B) pour un contrôleur MIDI ou le clavier ; Display ; contrôle web (BoardBuddy.html) ; boards sauvegardés entre projets (avec ou sans FX chain). Nécessite ReaImGui.
--- @changelog Première version publiée : board par piste (16 potards + 8 switches, pages A/B), board global (master, monitoring FX, actions), 27 actions MIDI / clavier, Display, contrôle web, boards sauvegardés avec ou sans FX chain
+-- @changelog Les boards sauvegardés peuvent être appliqués par Strip Buddy (colonne Board)
 -- @provides
 --   BB_lib.lua
 --   BB_draw.lua
