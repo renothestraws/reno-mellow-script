@@ -170,3 +170,13 @@ for k, nom in (("rmo", "Orange"), ("rmt", "Teal")):
     files = [f for f in walk(os.path.join(d, "Data"), "Data") if "/toolbar_icons_%s_flat_" % k in f[1]]
     build("ReNo Mellow - Toolbar icons Flat RM %s" % nom, "ReNo_Mellow_Toolbar_Icons_Flat_RM_%s" % nom,
           header(main, "version"), header(main, "changelog"), files)
+
+# --- Board Buddy (fenêtre + Display + 27 actions isolées ; bibliothèques non enregistrées) ---
+d = os.path.join(ROOT, "BoardBuddy")
+main = os.path.join(d, "ReNo Mellow - Board Buddy.lua")
+files = [f for f in walk(d, BASE + "/BoardBuddy") if "/BoardBuddy/Data/" not in f[1] and "/reaper_www_root/" not in f[1]]
+files += walk(os.path.join(d, "Data"), "Data")          # icône de barre d'outils
+files += walk(os.path.join(d, "reaper_www_root"), "reaper_www_root")   # contrôle web
+build("ReNo Mellow - Board Buddy", "ReNo_Mellow_Board_Buddy", header(main, "version"),
+      header(main, "changelog"), files,
+      no_reg=[BASE + "/BoardBuddy/BB_lib.lua", BASE + "/BoardBuddy/BB_draw.lua", BASE + "/BoardBuddy/BB_startup.lua"])

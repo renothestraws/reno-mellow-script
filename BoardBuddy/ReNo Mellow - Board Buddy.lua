@@ -1,0 +1,693 @@
+-- @description ReNo Mellow - Board Buddy
+-- @author ReNo Mellow
+-- @version 1.0
+-- @about Pedal board / channel strip par piste au look RM : 16 potards + 8 switches (pages A/B) qui affichent les paramètres de plug-ins choisis, pour la dernière piste touchée ; board global (FX du master, chaîne de monitoring, actions) ; 27 actions isolées (Knob 01-16, Switch 01-08, A/B) pour un contrôleur MIDI ou le clavier ; Display ; contrôle web (BoardBuddy.html) ; boards sauvegardés entre projets (avec ou sans FX chain). Nécessite ReaImGui.
+-- @changelog Première version publiée : board par piste (16 potards + 8 switches, pages A/B), board global (master, monitoring FX, actions), 27 actions MIDI / clavier, Display, contrôle web, boards sauvegardés avec ou sans FX chain
+-- @provides
+--   BB_lib.lua
+--   BB_draw.lua
+--   BB_startup.lua
+--   [main] ReNo Mellow - Board Buddy - Display.lua
+--   [webinterface] reaper_www_root/BoardBuddy.html > BoardBuddy.html
+--   [main] ReNo Mellow - Board Buddy - AB button.lua
+--   [main] ReNo Mellow - Board Buddy - Toggle page AB.lua
+--   [main] ReNo Mellow - Board Buddy - Toggle Track Global.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 01.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 02.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 03.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 04.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 05.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 06.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 07.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 08.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 09.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 10.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 11.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 12.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 13.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 14.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 15.lua
+--   [main] ReNo Mellow - Board Buddy - Knob 16.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 01.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 02.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 03.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 04.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 05.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 06.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 07.lua
+--   [main] ReNo Mellow - Board Buddy - Switch 08.lua
+--   [data] Data/toolbar_icons/ReNo_BoardBuddy.png > toolbar_icons/ReNo_BoardBuddy.png
+--   [data] Data/toolbar_icons/150/ReNo_BoardBuddy.png > toolbar_icons/150/ReNo_BoardBuddy.png
+--   [data] Data/toolbar_icons/200/ReNo_BoardBuddy.png > toolbar_icons/200/ReNo_BoardBuddy.png
+
+local r = reaper
+local dir = ({ r.get_action_context() })[2]:match("^(.*[/\\])")
+dofile(dir .. "BB_lib.lua")
+dofile(dir .. "BB_draw.lua")
+
+if not r.ImGui_GetBuiltinPath then
+  r.MB("This script needs ReaImGui.\nInstall it with ReaPack (ReaTeam Extensions), then restart REAPER.",
+    "Board Buddy", 0)
+  return
+end
+package.path = r.ImGui_GetBuiltinPath() .. "/?.lua"
+local ImGui = require "imgui" "0.9"
+
+if r.set_action_options then r.set_action_options(1 | 2 | 4) end
+local _, _, self_sec, self_cmd = r.get_action_context()
+local function set_self_toggle(on)
+  if self_cmd and self_cmd > 0 then
+    r.SetToggleCommandState(self_sec, self_cmd, on and 1 or 0)
+    r.RefreshToolbar2(self_sec, self_cmd)
+  end
+end
+set_self_toggle(true)
+BB.register_self("cmd_main")
+
+-- launching the action while the window is open closes it
+if BB.alive("main") then
+  BB.rt_set("quit_main", "1")
+  if r.set_action_options then r.set_action_options(8) end
+  set_self_toggle(false)
+  return
+end
+BB.rt_del("quit_main")
+
+local C = BBD.C
+local SIZES = { 75, 100, 125, 150, 200 }
+local function scale_pct()
+  local v = tonumber(BB.get("size", 100)) or 100
+  for _, s in ipairs(SIZES) do if s == v then return v end end
+  return 100
+end
+
+local ctx
+local FONTS = {}
+local function init_ctx()
+  ctx = ImGui.CreateContext("Board Buddy")
+  for _, pct in ipairs(SIZES) do
+    local s = pct / 100
+    local f = {
+      n = ImGui.CreateFont("sans-serif", math.floor(13 * s + 0.5)),
+      s = ImGui.CreateFont("sans-serif", math.floor(10.5 * s + 0.5)),
+      t = ImGui.CreateFont("sans-serif", math.floor(17 * s + 0.5), ImGui.FontFlags_Bold),
+    }
+    for _, ft in pairs(f) do ImGui.Attach(ctx, ft) end
+    FONTS[pct] = f
+  end
+end
+
+-- docking (same as the other Buddy windows): the dock id is kept between launches
+local DOCK_SEC, DOCK_KEY = "ReNo_Buddy_Dock", "BoardBuddy"
+local dock_next = tonumber(r.GetExtState(DOCK_SEC, DOCK_KEY)) or 0
+if dock_next == 0 then dock_next = nil end
+local is_docked = false
+
+local post = nil                 -- work done after ImGui.End (assignments, dialogs)
+local function later(fn) post = fn end
+local menu_slot = nil            -- { kind, n } of the slot menu
+local want_menu = false
+local input = nil                -- text input popup { title, fields = { {label, buf} }, ok = fn(values) }
+local want_input = false
+local want_settings, want_board = false, false
+local picking = nil              -- PromptForAction session { glob, tr, page, kind, n, field }
+local drag_acc = {}
+local message, message_t = nil, 0
+local function say(m) message, message_t = m, r.time_precise() end
+
+---------------------------------------------------------------- assignments
+-- a fresh context for the board shown when the assignment was asked
+local function ctx_of(glob, tr, page)
+  local c = { glob = glob, tr = (not glob) and tr or nil, page = page }
+  c.ftr = glob and r.GetMasterTrack(0) or tr
+  if glob then c.board = BB.load_global() else c.board = BB.load_track(tr) end
+  return c
+end
+
+local function assign(c, kind, n, sl, what)
+  if not c.glob and not r.ValidatePtr2(0, c.tr, "MediaTrack*") then return end
+  if not c.glob then r.Undo_BeginBlock() end
+  BB.set_slot(c, kind, n, sl)
+  BB.save(c)
+  BB.reset_pickup(kind, n)
+  if not c.glob then
+    r.Undo_EndBlock("Board Buddy: " .. (what or "assign") .. " " .. BB.slot_name(kind, n), -1)
+  end
+end
+
+local function modify(c, kind, n, fn, what)
+  local sl = BB.slot(c, kind, n)
+  if not sl then return end
+  local copy = {}
+  for k, v in pairs(sl) do copy[k] = v end
+  fn(copy)
+  assign(c, kind, n, copy, what)
+end
+
+local function start_pick(c, kind, n, field)
+  if not r.PromptForAction then
+    say("Your REAPER version cannot pick actions here: use \"Type action ID...\".")
+    return
+  end
+  picking = { glob = c.glob, tr = c.tr, page = c.page, kind = kind, n = n, field = field }
+  r.PromptForAction(1, 0, 0)
+end
+
+local function set_action(c, kind, n, field, cmdstr)
+  local sl = BB.slot(c, kind, n)
+  local new = {}
+  if sl and (sl.t == "act" or sl.t == "act2") then for k, v in pairs(sl) do new[k] = v end end
+  if kind == "K" then
+    new.t = "act2"
+    new[field] = cmdstr
+    if not new.lab or new.lab == "" or new.auto_lab then
+      new.lab = BB.cmd_text(cmdstr)
+      new.auto_lab = true
+    end
+  else
+    new.t, new.cmd = "act", cmdstr
+    if not sl or sl.t ~= "act" or sl.auto_lab or not new.lab then
+      new.lab = BB.cmd_text(cmdstr)
+      new.auto_lab = true
+    end
+  end
+  assign(c, kind, n, new, "set action")
+end
+
+local function poll_pick()
+  if not picking then return end
+  local id = r.PromptForAction(0, 0, 0)
+  if id == 0 then return end
+  r.PromptForAction(-1, 0, 0)
+  local p = picking
+  picking = nil
+  if id > 0 then
+    local c = ctx_of(p.glob, p.tr, p.page)
+    set_action(c, p.kind, p.n, p.field, BB.cmd_name(id))
+  end
+end
+
+local function ask(title, fields, ok)
+  input = { title = title, fields = fields, ok = ok, first = true }
+  want_input = true
+end
+
+---------------------------------------------------------------- slot menu
+local function fx_param_menu(c, kind, n)
+  local tr = c.ftr
+  for _, fx in ipairs(BB.list_fx(tr)) do
+    local label = BB.fx_short(tr, fx) .. BB.chain_suffix(tr, fx)
+    if ImGui.BeginMenu(ctx, label .. "##fx" .. fx) then
+      for p = 0, r.TrackFX_GetNumParams(tr, fx) - 1 do
+        if ImGui.MenuItem(ctx, BB.param_name(tr, fx, p) .. "##p" .. p) then
+          later(function() assign(c, kind, n, BB.make_param_slot(tr, fx, p, kind)) end)
+        end
+      end
+      ImGui.EndMenu(ctx)
+    end
+  end
+end
+
+local function slot_menu(c)
+  if not ImGui.BeginPopup(ctx, "slotmenu") then return end
+  local kind, n = menu_slot.kind, menu_slot.n
+  local sl = BB.slot(c, kind, n)
+  local I = BB.info(c, kind, n)
+  ImGui.TextDisabled(ctx, BB.slot_name(kind, n) .. (c.glob and "  -  global board" or "  -  " .. BB.track_name(c.tr)))
+  ImGui.Separator(ctx)
+
+  -- FX parameters: the track, or the master FX / monitoring FX for the global board
+  local tr = c.ftr
+  local lfx, lp = BB.last_touched(tr)
+  if lfx then
+    local t = "Assign last touched: " .. BB.fx_short(tr, lfx) .. BB.chain_suffix(tr, lfx) .. " / " .. BB.param_name(tr, lfx, lp)
+    if ImGui.MenuItem(ctx, t) then later(function() assign(c, kind, n, BB.make_param_slot(tr, lfx, lp, kind)) end) end
+  else
+    ImGui.BeginDisabled(ctx)
+    ImGui.MenuItem(ctx, "Assign last touched (" .. tostring(lp) .. ")")
+    ImGui.EndDisabled(ctx)
+  end
+  local nofx = #BB.list_fx(tr) == 0
+  local where = c.glob and "master / monitoring FX" or "this track"
+  if nofx then
+    ImGui.BeginDisabled(ctx)
+    ImGui.MenuItem(ctx, "Assign parameter (no FX on " .. where .. ")")
+    ImGui.EndDisabled(ctx)
+  elseif ImGui.BeginMenu(ctx, c.glob and "Assign parameter (master / monitoring FX)" or "Assign parameter") then
+    fx_param_menu(c, kind, n)
+    ImGui.EndMenu(ctx)
+  end
+  if kind == "S" and not nofx and ImGui.BeginMenu(ctx, "FX bypass") then
+    for _, fx in ipairs(BB.list_fx(tr)) do
+      if ImGui.MenuItem(ctx, BB.fx_short(tr, fx) .. BB.chain_suffix(tr, fx) .. "##b" .. fx) then
+        later(function() assign(c, "S", n, BB.make_bypass_slot(tr, fx)) end)
+      end
+    end
+    ImGui.EndMenu(ctx)
+  end
+
+  -- REAPER actions: switches everywhere, knobs on the global board (one action per direction)
+  if kind == "S" then
+    ImGui.Separator(ctx)
+    if ImGui.MenuItem(ctx, "Pick action...") then later(function() start_pick(c, "S", n, "cmd") end) end
+    if ImGui.MenuItem(ctx, "Type action ID...") then
+      ask("Command ID (e.g. 40044 or _RS1234...)", { { "Action", sl and sl.cmd or "" } },
+        function(v) if v[1] ~= "" then set_action(c, "S", n, "cmd", v[1]) end end)
+    end
+  elseif c.glob then
+    ImGui.Separator(ctx)
+    if ImGui.MenuItem(ctx, "Pick action: turn right...") then later(function() start_pick(c, "K", n, "up") end) end
+    if ImGui.MenuItem(ctx, "Pick action: turn left...") then later(function() start_pick(c, "K", n, "dn") end) end
+    if ImGui.MenuItem(ctx, "Type action IDs...") then
+      local cur = sl and sl.t == "act2" and sl or {}
+      ask("Command IDs (e.g. 40112 or _RS1234...)", { { "Turn right", cur.up or "" }, { "Turn left", cur.dn or "" } },
+        function(v)
+          if v[1] ~= "" then set_action(c, "K", n, "up", v[1]) end
+          if v[2] ~= "" then set_action(ctx_of(c.glob, c.tr, c.page), "K", n, "dn", v[2]) end
+        end)
+    end
+  end
+
+  if sl then
+    ImGui.Separator(ctx)
+    if kind == "S" and sl.t == "p" and ImGui.BeginMenu(ctx, "Mode") then
+      for _, m in ipairs({ { "toggle", "Toggle (on / off)" }, { "cycle", "Cycle (next value)" }, { "mom", "Momentary (hold)" } }) do
+        if ImGui.MenuItem(ctx, m[2], nil, (sl.m or "toggle") == m[1]) then
+          later(function() modify(c, "S", n, function(x) x.m = m[1] end, "mode") end)
+        end
+      end
+      ImGui.EndMenu(ctx)
+    end
+    if kind == "K" and sl.t == "p" and I.fx then
+      if ImGui.MenuItem(ctx, "Type value...") then
+        local _, txt = r.TrackFX_GetFormattedParamValue(c.ftr, I.fx, sl.p)
+        ask("Value of " .. (sl.lab or ""), { { "Value", txt or "" } }, function(v) BB.type_value(c, n, v[1]) end)
+      end
+    end
+    if ImGui.MenuItem(ctx, "Rename...") then
+      ask("Label of " .. BB.slot_name(kind, n), { { "Label", sl.lab or "" } },
+        function(v) modify(c, kind, n, function(x) x.lab = v[1]; x.auto_lab = nil end, "rename") end)
+    end
+    if I.fx and ImGui.MenuItem(ctx, "Show FX") then later(function() r.TrackFX_Show(c.ftr, I.fx, 3) end) end
+    if ImGui.MenuItem(ctx, "Clear slot") then later(function() assign(c, kind, n, nil, "clear") end) end
+  end
+  ImGui.EndPopup(ctx)
+end
+
+---------------------------------------------------------------- popups
+local function input_popup()
+  if want_input then ImGui.OpenPopup(ctx, "inputpop") want_input = false end
+  if not ImGui.BeginPopup(ctx, "inputpop") then return end
+  if not input then ImGui.CloseCurrentPopup(ctx) ImGui.EndPopup(ctx) return end
+  ImGui.Text(ctx, input.title)
+  local enter = false
+  for i, f in ipairs(input.fields) do
+    if input.first and i == 1 then ImGui.SetKeyboardFocusHere(ctx) end
+    ImGui.SetNextItemWidth(ctx, 260)
+    local e
+    e, f[2] = ImGui.InputText(ctx, f[1] .. "##in" .. i, f[2], ImGui.InputTextFlags_EnterReturnsTrue)
+    if e then enter = true end
+  end
+  input.first = false
+  if ImGui.Button(ctx, "OK") or enter then
+    local vals = {}
+    for i, f in ipairs(input.fields) do vals[i] = f[2] end
+    local ok = input.ok
+    later(function() ok(vals) end)
+    input = nil
+    ImGui.CloseCurrentPopup(ctx)
+  end
+  ImGui.SameLine(ctx)
+  if ImGui.Button(ctx, "Cancel") or ImGui.IsKeyPressed(ctx, ImGui.Key_Escape) then
+    input = nil
+    ImGui.CloseCurrentPopup(ctx)
+  end
+  ImGui.EndPopup(ctx)
+end
+
+local function combo(label, key, items, default)
+  local cur = BB.get(key, default)
+  local idx = 0
+  local names = {}
+  for i, it in ipairs(items) do
+    names[#names + 1] = it[2]
+    if it[1] == cur then idx = i - 1 end
+  end
+  ImGui.SetNextItemWidth(ctx, 170)
+  local ch, v = ImGui.Combo(ctx, label, idx, table.concat(names, "\0") .. "\0")
+  if ch then BB.set(key, items[v + 1][1]) end
+end
+
+local function check(label, key, default)
+  local ch, v = ImGui.Checkbox(ctx, label, BB.flag(key, default))
+  if ch then BB.set_flag(key, v) end
+end
+
+local function settings_popup()
+  if want_settings then ImGui.OpenPopup(ctx, "settings") want_settings = false end
+  if not ImGui.BeginPopup(ctx, "settings") then return end
+  ImGui.TextDisabled(ctx, "Board Buddy " .. BB.VERSION)
+  ImGui.Separator(ctx)
+  combo("A/B button", "ab_mode", { { "pages", "Pages A / B" }, { "tg", "Track / Global" } }, "pages")
+  if ImGui.IsItemHovered(ctx) then
+    ImGui.SetTooltip(ctx, "What the \"AB button\" action and a click on the Display do.\n"
+      .. "The other one: right-click on the Display, or its own action.")
+  end
+  combo("Colour", "color", { { "green", "Green" }, { "orange", "Orange" } }, "green")
+  combo("Size", "size", { { "75", "75 %" }, { "100", "100 %" }, { "125", "125 %" }, { "150", "150 %" }, { "200", "200 %" } }, "100")
+  ImGui.Separator(ctx)
+  ImGui.TextDisabled(ctx, "MIDI")
+  check("Pickup (soft takeover) for absolute knobs", "pickup", true)
+  combo("Encoder / wheel step", "enc_step", { { "fine", "Fine (0.5 %)" }, { "normal", "Normal (1 %)" }, { "coarse", "Coarse (2.5 %)" } }, "normal")
+  check("Reverse encoders", "enc_rev", false)
+  ImGui.Separator(ctx)
+  ImGui.TextDisabled(ctx, "Display")
+  combo("View", "disp_view", { { "full", "Full (24 indicators)" }, { "compact", "Compact (last control)" } }, "full")
+  combo("Layout", "disp_layout", { { "h", "Horizontal" }, { "v", "Vertical" } }, "h")
+  check("Reopen the Display when REAPER starts", "disp_startup", true)
+  if ImGui.Button(ctx, BB.alive("display") and "Close Display" or "Open Display") then
+    later(function() BB.launch("display") end)
+  end
+  ImGui.Separator(ctx)
+  ImGui.TextDisabled(ctx, "Web control (phone / tablet)")
+  ImGui.TextWrapped(ctx, "Preferences > Control/OSC/web > Add > Web browser interface,\nthen open http://<computer IP>:<port>/BoardBuddy.html")
+  ImGui.Separator(ctx)
+  if ImGui.MenuItem(ctx, "Dock in REAPER docker", nil, is_docked) then dock_next = is_docked and 0 or -1 end
+  ImGui.EndPopup(ctx)
+end
+
+local function copy_page(c, from, to)
+  if not c.glob then r.Undo_BeginBlock() end
+  c.board[to] = BB.unser(BB.ser(c.board[from])) or { k = {}, s = {} }
+  BB.save(c)
+  if not c.glob then r.Undo_EndBlock("Board Buddy: copy page " .. from .. " to " .. to, -1) end
+end
+
+local function save_named(c, name, with_chain)
+  name = BB.safe_name(name)
+  if name == "" then return end
+  if r.file_exists(BB.lib_path(name))
+    and r.MB("A board named \"" .. name .. "\" already exists. Replace it?", "Board Buddy", 1) ~= 1 then return end
+  if BB.save_lib(c, name, with_chain) then say("Board saved: " .. name)
+  else say("Could not write " .. BB.lib_path(name)) end
+end
+
+local function load_saved(c, e)
+  if e.chain and not c.glob then
+    local n = #BB.targets(c)
+    local msg = "Load \"" .. e.name .. "\"?\n\nIts FX chain replaces the FX of " .. (n > 1 and (n .. " tracks (this one + the selected tracks).") or "this track.")
+    if r.MB(msg, "Board Buddy", 1) ~= 1 then return end
+  end
+  if BB.load_lib(c, e.file) then say("Board loaded: " .. e.name) else say("Could not read " .. e.file) end
+end
+
+local function board_popup(c)
+  if want_board then ImGui.OpenPopup(ctx, "boardmenu") want_board = false end
+  if not ImGui.BeginPopup(ctx, "boardmenu") then return end
+  -- saved boards (all projects)
+  if not c.glob and ImGui.MenuItem(ctx, "Save board + FX chain...") then
+    ask("Save board + FX chain as", { { "Name", BB.track_name(c.tr) } }, function(v) save_named(c, v[1], true) end)
+  end
+  if ImGui.MenuItem(ctx, c.glob and "Save global board..." or "Save board only...") then
+    ask("Save board as", { { "Name", c.glob and "Global" or BB.track_name(c.tr) } }, function(v) save_named(c, v[1], false) end)
+  end
+  local saved = BB.list_saved()
+  if #saved == 0 then
+    ImGui.BeginDisabled(ctx) ImGui.MenuItem(ctx, "Load board (none saved)") ImGui.EndDisabled(ctx)
+  else
+    if ImGui.BeginMenu(ctx, "Load board") then
+      for i, e in ipairs(saved) do
+        local tag = e.chain and "   [+ FX chain]" or (e.kind == "global" and "   [global]" or "")
+        if ImGui.MenuItem(ctx, e.name .. tag .. "##l" .. i) then later(function() load_saved(c, e) end) end
+      end
+      ImGui.EndMenu(ctx)
+    end
+    if ImGui.BeginMenu(ctx, "Delete saved board") then
+      for i, e in ipairs(saved) do
+        if ImGui.MenuItem(ctx, e.name .. "##d" .. i) then
+          later(function()
+            if r.MB("Delete the saved board \"" .. e.name .. "\"?", "Board Buddy", 1) == 1 then os.remove(e.file) end
+          end)
+        end
+      end
+      ImGui.EndMenu(ctx)
+    end
+  end
+  if ImGui.MenuItem(ctx, "Open boards folder") then
+    later(function()
+      r.RecursiveCreateDirectory(BB.LIB, 0)
+      if r.CF_ShellExecute then r.CF_ShellExecute(BB.LIB) else say(BB.LIB) end
+    end)
+  end
+  ImGui.Separator(ctx)
+  if ImGui.MenuItem(ctx, "Copy board") then later(function() BB.copy_board(c) say("Board copied.") end) end
+  local label = c.glob and "Paste board" or "Paste board (this track + selected tracks)"
+  if ImGui.MenuItem(ctx, label, nil, false, BB.has_clip()) then later(function() BB.paste_board(c) end) end
+  ImGui.Separator(ctx)
+  local other = c.page == "A" and "B" or "A"
+  if ImGui.MenuItem(ctx, "Copy page " .. c.page .. " to page " .. other) then
+    later(function() copy_page(c, c.page, other) end)
+  end
+  if ImGui.MenuItem(ctx, "Clear page " .. c.page) then
+    later(function()
+      if not c.glob then r.Undo_BeginBlock() end
+      c.board[c.page] = { k = {}, s = {} }
+      BB.save(c)
+      if not c.glob then r.Undo_EndBlock("Board Buddy: clear page", -1) end
+    end)
+  end
+  if ImGui.MenuItem(ctx, "Clear board (A and B)") then
+    later(function()
+      if r.MB("Clear the whole board (pages A and B)?", "Board Buddy", 1) ~= 1 then return end
+      if not c.glob then r.Undo_BeginBlock() end
+      c.board = BB.new_board()
+      BB.save(c)
+      if not c.glob then r.Undo_EndBlock("Board Buddy: clear board", -1) end
+    end)
+  end
+  ImGui.EndPopup(ctx)
+end
+
+---------------------------------------------------------------- header
+local function seg_button(label, active, w, enabled)
+  local acc = BBD.accent()
+  if active then
+    ImGui.PushStyleColor(ctx, ImGui.Col_Button, acc)
+    ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, BBD.lighten(acc, 20))
+    ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, acc)
+    ImGui.PushStyleColor(ctx, ImGui.Col_Text, 0x111214FF)
+  end
+  if enabled == false then ImGui.BeginDisabled(ctx) end
+  local pressed = ImGui.Button(ctx, label, w, 0)
+  if enabled == false then ImGui.EndDisabled(ctx) end
+  if active then ImGui.PopStyleColor(ctx, 4) end
+  return pressed
+end
+
+local function header(c, F, s, width)
+  local dl = ImGui.GetWindowDrawList(ctx)
+  local x, y = ImGui.GetCursorScreenPos(ctx)
+  local tcol = c.glob and BBD.accent() or (BB.track_color(c.tr) or C.dim)
+  ImGui.DrawList_AddRectFilled(dl, x, y + 2 * s, x + 6 * s, y + 24 * s, tcol, 2)
+  ImGui.SetCursorScreenPos(ctx, x + 12 * s, y)
+  ImGui.PushFont(ctx, F.t)
+  local title = c.glob and "GLOBAL BOARD" or BB.track_name(c.tr)
+  ImGui.Text(ctx, BBD.fit(ImGui, ctx, title, width * 0.42))
+  ImGui.PopFont(ctx)
+
+  -- right side: A B | TRACK GLOBAL | Board | Settings
+  local bw = 30 * s
+  local tw = 64 * s
+  local total = bw * 2 + tw * 2 + 58 * s + 26 * s + 5 * 8 * s
+  ImGui.SameLine(ctx, math.max(0, width - total))
+  if seg_button("A", c.page == "A", bw) then later(function() if c.page ~= "A" then BB.toggle_page() end end) end
+  ImGui.SameLine(ctx, 0, 2 * s)
+  if seg_button("B", c.page == "B", bw) then later(function() if c.page ~= "B" then BB.toggle_page() end end) end
+  ImGui.SameLine(ctx, 0, 10 * s)
+  local touched = r.GetLastTouchedTrack() ~= nil
+  if seg_button("TRACK", not c.glob, tw, touched) then
+    later(function() BB.set("force_global", "0") end)
+  end
+  ImGui.SameLine(ctx, 0, 2 * s)
+  if seg_button("GLOBAL", c.glob, tw) then later(function() BB.set("force_global", "1") end) end
+  ImGui.SameLine(ctx, 0, 10 * s)
+  if ImGui.Button(ctx, "Board", 58 * s, 0) then want_board = true end
+  ImGui.SameLine(ctx, 0, 4 * s)
+  if ImGui.Button(ctx, "...", 26 * s, 0) then want_settings = true end
+  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Settings") end
+
+  -- status line
+  ImGui.PushFont(ctx, F.s)
+  local status
+  if r.time_precise() - message_t < 4 and message then
+    status = message
+  elseif BB.rt("waiting") and r.time_precise() - (tonumber(BB.rt("last_t")) or 0) < 1.5 then
+    status = BB.rt("waiting") .. ": move the control past the current value to pick it up"
+  elseif picking then
+    status = "Pick an action in the Actions window, then press Select / close..."
+  elseif c.glob then
+    status = c.forced and "Global board (forced): click TRACK to follow the last touched track"
+      or "No track touched: global board (master / monitoring FX, actions)"
+  else
+    status = "Page " .. c.page .. "  -  right-click a slot to assign it, double-click an empty slot = last touched parameter"
+  end
+  ImGui.TextColored(ctx, C.dim, BBD.fit(ImGui, ctx, status, width))
+  ImGui.PopFont(ctx)
+end
+
+---------------------------------------------------------------- the board
+local function open_menu(kind, n) menu_slot = { kind = kind, n = n } want_menu = true end
+
+local function slot_widget(c, kind, n, x, y, w, h, F, s, lastk, lastn)
+  ImGui.SetCursorScreenPos(ctx, x, y)
+  ImGui.InvisibleButton(ctx, "##" .. kind .. n, w, h)
+  local hover, active = ImGui.IsItemHovered(ctx), ImGui.IsItemActive(ctx)
+  local I = BB.info(c, kind, n)
+  local sl = I.sl
+  local dbl = hover and ImGui.IsMouseDoubleClicked(ctx, ImGui.MouseButton_Left)
+
+  if hover and ImGui.IsMouseClicked(ctx, ImGui.MouseButton_Right) then open_menu(kind, n) end
+
+  if I.empty then
+    if dbl then
+      local fx, p = BB.last_touched(c.ftr)
+      if fx then later(function() assign(c, kind, n, BB.make_param_slot(c.ftr, fx, p, kind)) end)
+      else say(p) end
+    end
+    if hover then
+      ImGui.SetTooltip(ctx, "Right-click: assign\nDouble-click: assign the last touched parameter"
+        .. (c.glob and " (master or monitoring FX)" or ""))
+    end
+  elseif kind == "K" then
+    local ctrl = (ImGui.GetKeyMods(ctx) & ImGui.Mod_Ctrl) ~= 0
+    local fine = (ImGui.GetKeyMods(ctx) & ImGui.Mod_Shift) ~= 0
+    if (dbl or (ctrl and ImGui.IsItemClicked(ctx, ImGui.MouseButton_Left))) and sl.t == "p" and I.fx then
+      local _, txt = r.TrackFX_GetFormattedParamValue(c.ftr, I.fx, sl.p)
+      ask("Value of " .. (sl.lab or ""), { { "Value", txt or "" } }, function(v) BB.type_value(c, n, v[1]) end)
+    elseif active and ImGui.IsMouseDragging(ctx, ImGui.MouseButton_Left, 1) then
+      local _, dy = ImGui.GetMouseDelta(ctx)
+      if dy ~= 0 then
+        if sl.t == "act2" then
+          drag_acc[n] = (drag_acc[n] or 0) - dy
+          local stepp = 12 * s
+          while math.abs(drag_acc[n]) >= stepp do
+            local d = drag_acc[n] > 0 and 1 or -1
+            BB.apply(c, "K", n, { d = d })
+            drag_acc[n] = drag_acc[n] - d * stepp
+          end
+        else
+          BB.apply(c, "K", n, { dn = -dy * (fine and 0.001 or 0.005) / s })
+        end
+      end
+    end
+    if hover then
+      local wheel = ImGui.GetMouseWheel(ctx)
+      if wheel ~= 0 then BB.apply(c, "K", n, { d = wheel > 0 and 1 or -1 }) end
+    end
+  else
+    if ImGui.IsItemActivated(ctx) then
+      BB.apply(c, "S", n, { press = true })
+    elseif ImGui.IsItemDeactivated(ctx) then
+      BB.apply(c, "S", n, { press = false })
+    end
+  end
+
+  if hover and not I.empty then
+    local tip = (I.fxn or "") .. "  -  " .. (I.lab or "")
+    if sl.t == "act" then tip = BB.cmd_text(sl.cmd)
+    elseif sl.t == "act2" then tip = "Right: " .. BB.cmd_text(sl.up) .. "\nLeft: " .. BB.cmd_text(sl.dn) end
+    if kind == "K" and sl.t == "p" then tip = tip .. "\nDrag / wheel = adjust (Shift = fine), double-click = type a value" end
+    if kind == "S" and sl.t == "p" then tip = tip .. "\nMode: " .. (sl.m or "toggle") end
+    ImGui.SetTooltip(ctx, tip)
+  end
+
+  local dl = ImGui.GetWindowDrawList(ctx)
+  BBD.cell(ImGui, ctx, dl, F, x, y, w, h, I, s,
+    { hover = hover, active = active, glob = c.glob, last = (lastk == kind and lastn == n) })
+end
+
+local function board(c, F, s)
+  local cw, kh, sh, gap, ggap = 84 * s, 112 * s, 96 * s, 6 * s, 14 * s
+  local x0, y0 = ImGui.GetCursorScreenPos(ctx)
+  local lastk, lastn = BB.last()
+  local function col_x(i) return x0 + (i - 1) * (cw + gap) + (i > 4 and ggap or 0) end
+  for row = 0, 1 do
+    for i = 1, 8 do
+      slot_widget(c, "K", row * 8 + i, col_x(i), y0 + row * (kh + gap), cw, kh, F, s, lastk, lastn)
+    end
+  end
+  local ys = y0 + 2 * (kh + gap) + 8 * s
+  for i = 1, 8 do slot_widget(c, "S", i, col_x(i), ys, cw, sh, F, s, lastk, lastn) end
+  local wtot = 8 * cw + 7 * gap + ggap
+  ImGui.SetCursorScreenPos(ctx, x0, ys + sh + 4 * s)
+  ImGui.Dummy(ctx, wtot, 1)
+  return wtot
+end
+
+---------------------------------------------------------------- loop
+local function frame()
+  local c = BB.tick("main")
+  poll_pick()
+  local pct = scale_pct()
+  local s, F = pct / 100, FONTS[pct]
+  local acc = BBD.accent()
+
+  ImGui.PushFont(ctx, F.n)
+  ImGui.PushStyleColor(ctx, ImGui.Col_WindowBg, C.bg)
+  ImGui.PushStyleColor(ctx, ImGui.Col_PopupBg, C.panel)
+  ImGui.PushStyleColor(ctx, ImGui.Col_Button, C.cell)
+  ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, BBD.lighten(C.cell, 16))
+  ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, BBD.lighten(C.cell, 28))
+  ImGui.PushStyleColor(ctx, ImGui.Col_FrameBg, C.cell)
+  ImGui.PushStyleColor(ctx, ImGui.Col_Header, BBD.alpha(acc, 0.35))
+  ImGui.PushStyleColor(ctx, ImGui.Col_HeaderHovered, BBD.alpha(acc, 0.55))
+  ImGui.PushStyleColor(ctx, ImGui.Col_CheckMark, acc)
+  ImGui.PushStyleColor(ctx, ImGui.Col_Text, C.text)
+  ImGui.PushStyleColor(ctx, ImGui.Col_TitleBgActive, C.panel)
+  ImGui.PushStyleColor(ctx, ImGui.Col_TitleBg, C.bg)
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_WindowPadding, 10 * s, 8 * s)
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_FrameRounding, 4 * s)
+  ImGui.PushStyleVar(ctx, ImGui.StyleVar_PopupRounding, 4)
+
+  if dock_next ~= nil then ImGui.SetNextWindowDockID(ctx, dock_next) dock_next = nil end
+  local flags = ImGui.WindowFlags_NoScrollbar | ImGui.WindowFlags_NoScrollWithMouse
+    | ImGui.WindowFlags_NoCollapse | ImGui.WindowFlags_AlwaysAutoResize
+  local visible, open = ImGui.Begin(ctx, "Board Buddy###BoardBuddy", true, flags)
+  if visible then
+    local d = ImGui.IsWindowDocked(ctx)
+    if d ~= is_docked then
+      is_docked = d
+      r.SetExtState(DOCK_SEC, DOCK_KEY, d and tostring(ImGui.GetWindowDockID(ctx)) or "0", true)
+    end
+    local width = 8 * 84 * s + 7 * 6 * s + 14 * s
+    header(c, F, s, width)
+    ImGui.Dummy(ctx, 1, 2 * s)
+    board(c, F, s)
+    if want_menu then ImGui.OpenPopup(ctx, "slotmenu") want_menu = false end
+    if menu_slot then slot_menu(c) end
+    input_popup()
+    settings_popup()
+    board_popup(c)
+    ImGui.End(ctx)
+  end
+  ImGui.PopStyleVar(ctx, 3)
+  ImGui.PopStyleColor(ctx, 12)
+  ImGui.PopFont(ctx)
+  return open
+end
+
+local function loop()
+  if BB.rt("quit_main") == "1" then return end
+  local open = frame()
+  if post then local fn = post; post = nil; fn() end
+  if open then r.defer(loop) end
+end
+
+r.atexit(function()
+  BB.rt_del("alive_main")
+  if picking and r.PromptForAction then r.PromptForAction(-1, 0, 0) end
+  set_self_toggle(false)
+end)
+
+init_ctx()
+r.defer(loop)
