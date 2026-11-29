@@ -15,6 +15,7 @@ Les plug-ins JSFX **ReNo Mellow** (compresseurs, EQ, couleur, instruments) sont 
 | **ReNo Mellow - Chord Buddy** | Roue des quintes pour écrire des accords dans l'éditeur MIDI : un clic pose l'accord au curseur (longueur de la grille ×1 / ×2 / ×4 ou 1 mesure) et le curseur passe à la fin pour enchaîner. Roue qui pivote (la tonalité en haut est active, ses accords en couleur avec leurs degrés, majeur / mineur), inversion de −3 à +3 par case, octave au centre, types 7 / maj7 / 6 / sus2 / sus4 / add9, inversion **Auto** (voice leading), basse ajoutée, voicings Close / Open / Drop 2, strum et humanize, mini clavier. **Display** : nom de l'accord sous le curseur et export des accords sélectionnés (item sur une piste « Chords », take marker, text event, notation event). Manuel : [FR](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/ChordBuddy/ChordBuddy_manuel_FR.pdf) · [EN](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/ChordBuddy/ChordBuddy_manual_EN.pdf) |
 | **ReNo Mellow - Drum Buddy** | Fills de batterie dans l'éditeur MIDI, pensés comme un batteur. Trois batteurs fournis : Charlie (rock-pop), Mike (metal), Buddie (jazz-gospel). Chaque projet a son **batteur** : sa drum map, sa façon de jouer (vélocités, flas et drags, humanize, Rush / Laid back, densité) et ses **16 chops** sur des pads (un clic = chop inséré au curseur). Les chops ne contiennent que les groupes et le sticking : un coup = un pas de la grille de l'éditeur MIDI. **Editor** : presets de rudiments et de découpages (3+3+2, 5+5+6…), groupes, sticking (R / L / K / fla / drag, accents, ghost notes) et orchestration coup par coup ou par groupe. **Again**, **Vary** (nouvelle orchestration), **Random** (nouveau fill dans le style du batteur), **Display** flottant. Manuel : [FR](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/DrumBuddy/DrumBuddy_manuel_FR.pdf) · [EN](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/DrumBuddy/DrumBuddy_manual_EN.pdf) |
 | **ReNo Mellow - Mousewheel Buddy** | Molette intelligente pour l'arrangement et l'éditeur MIDI : l'action lancée dépend de la zone survolée (règle, item, enveloppe, piste, zone vide, mixer, transport ; dans l'éditeur MIDI : règle, notes, lignes CC) et des touches tenues : 8 actions molette par section (sans modificateur, Ctrl, Shift, Alt et leurs combinaisons ; Cmd / Opt sur Mac). Actions molette vers le haut / vers le bas choisies zone par zone dans une fenêtre de réglage (Pick… dans la liste d'actions, page qui suit les touches tenues, zone survolée en vert, inversion du sens, centre du zoom prioritaire sur les préférences, banques de réglages à sauver / charger). Le TCP et le clavier du piano roll restent gérés par REAPER. Nécessite SWS ; ReaImGui pour la fenêtre. Manuel : [FR](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/MousewheelBuddy/MousewheelBuddy_manuel_FR.pdf) · [EN](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/MousewheelBuddy/MousewheelBuddy_manual_EN.pdf) |
+| **ReNo Mellow - Board Buddy** | Pedal board / channel strip par piste au look RM : 16 potards + 8 switches sur 2 pages (A / B) qui affichent les paramètres de plug-ins choisis, pour la dernière piste touchée. Switches : paramètre (toggle, cycle, momentané), bypass d'un FX ou action REAPER. **Board global** (aucune piste touchée ou bouton GLB) : FX du master, chaîne de monitoring et actions. 27 actions isolées (Knob 01-16, Switch 01-08, A/B) à associer à un contrôleur MIDI (CC absolu avec pickup, 14 bits, relatif) ou au clavier, **Display** flottant, **contrôle web** (BoardBuddy.html, téléphone / tablette) et boards sauvegardés entre projets (board seul ou board + FX chain). Manuel : [FR](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/BoardBuddy/BoardBuddy_manuel_FR.pdf) · [EN](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/BoardBuddy/BoardBuddy_manual_EN.pdf) |
 | **ReNo Mellow - MIDI cleaner** | Nettoie les items MIDI sélectionnés : supprime SysEx, Program Change, pitch bend et tous les CC sauf CC4, CC11 et CC64, passe tout sur le canal 1 et règle le timebase sur Beats (position, length, rate) |
 | **ReNo Mellow - Toolbar icons** | 143 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert ; 100 / 150 / 200 %) : actions de l'arrangement (projet, options, marqueurs, pistes, Edit Tools, tempo), éditeur MIDI (fenêtre, notes, CC, formes de courbe), REABACK et 41 icônes génériques. Aucune action ajoutée. [Aperçu](ToolbarIcons/preview.png) |
 | **Default 7.0 RM Orange / RM Teal** (thèmes) | Le thème Default 7.0 de REAPER aux couleurs des plug-ins ReNo Mellow : gris RM, accent orange (#FF941F) ou vert RM (#6CD9C7), potards et faders argentés, transport plat, armement rond, VU-mètres en dégradé vert / jaune (vers -18 dB) / rouge, police Arial. Chaque thème a son Theme Adjuster aux mêmes couleurs. |
@@ -39,6 +40,20 @@ Ensuite, tout fonctionne hors ligne. Pour profiter des nouveaux modèles et corr
 En cas d'erreur : bouton **Open log** (journaux `install.log` et `last_run.log`).
 
 Durée pour un morceau de 4 min : 20 s à 1 min avec une carte NVIDIA ou un Mac Apple Silicon, 2 à 6 min sur processeur seul.
+
+### ReNo Mellow - Board Buddy
+
+- Lancer **ReNo Mellow - Board Buddy** : la fenêtre suit la **dernière piste touchée** et affiche son board (16 potards, 8 switches, pages **A / B**). Sans piste touchée, ou avec le bouton **GLOBAL**, elle affiche le **board global** (commun à tous les projets).
+- **Assigner** un slot : double-clic sur un slot vide = dernier paramètre touché ; clic droit = menu (paramètre d'un FX, bypass d'un FX, action REAPER, mode du switch Toggle / Cycle / Momentary, Rename, Type value, Show FX, Clear). Sur le board global : FX du master et de la chaîne de monitoring, et pour un potard une action « tourner à droite » et une « tourner à gauche ».
+- **Potards** : glisser vers le haut / le bas (Shift = fin), molette, double-clic ou Ctrl+clic = saisir une valeur. **Switches** : clic (maintenu pour un switch momentané).
+- **Menu Board** : sauver le board seul ou **board + FX chain**, charger un board sauvé (sur la piste et les pistes sélectionnées ; la FX chain sauvée remplace celle des pistes), copier / coller, copier une page, vider. Boards rangés dans `Data/ReNo_BoardBuddy/boards`. Le board d'une piste est enregistré dans la piste : il suit le projet, les project templates et les track templates.
+- **Actions isolées** : Knob 01 à 16, Switch 01 à 08, AB button (suit l'option « A/B button » : pages ou Track / Global), Toggle page AB, Toggle Track Global. À associer à un contrôleur MIDI (CC absolu 7 ou 14 bits avec pickup, encodeurs relatifs, boutons note / CC) ou au clavier. Elles n'agissent que si la fenêtre ou le Display est ouvert.
+- **Display** : petite fenêtre flottante (nom de la piste, page, dernier contrôle bougé, 24 mini indicateurs). Clic sur A / B = page, clic sur TRK / GLB = board piste ou global, clic sur un mini potard / une LED = sélection, molette = règle le potard sélectionné (ou appuie sur le switch), double-clic sur une LED = appuie, double-clic ailleurs = fenêtre, clic droit = menu. Se rouvre au démarrage de REAPER s'il était ouvert ; relancer son action le ferme.
+- **Contrôle web** : activer l'interface web de REAPER (Preferences > Control/OSC/web > Add > Web browser interface), puis ouvrir `http://<IP de l'ordinateur>:<port>/BoardBuddy.html` sur un téléphone ou une tablette du même réseau.
+- Réglages (bouton « ... ») : taille 75 à 200 %, couleur vert / orange, option du bouton A/B, pickup, pas des encodeurs, sens des encodeurs, vue et disposition du Display.
+- Nécessite **ReaImGui** ; SWS conseillée (ouvrir le dossier des boards, noms des actions).
+
+**Manuel d'utilisation :** [français (PDF)](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/BoardBuddy/BoardBuddy_manuel_FR.pdf) · [English (PDF)](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/BoardBuddy/BoardBuddy_manual_EN.pdf)
 
 ### ReNo Mellow - Chord Buddy
 
@@ -245,7 +260,7 @@ Les mises à jour arrivent ensuite automatiquement (Extensions > ReaPack > Synch
 
 ## Installation en un fichier (REAPER 7.86 et plus)
 
-Le dossier `packages` contient un fichier `.ReaperPkg` par script (ReNo StemSplit, REABACK, MIDI cleaner, Strip Buddy, Tool Buddy, Recording Buddy, Grid Buddy, Chord Buddy, Drum Buddy, Mousewheel Buddy, Toolbar icons, Toolbar icons RM Orange / RM Teal, Toolbar icons Flat RM Orange / RM Teal, Theme Adjusters RM Orange / RM Teal).
+Le dossier `packages` contient un fichier `.ReaperPkg` par script (ReNo StemSplit, REABACK, MIDI cleaner, Strip Buddy, Tool Buddy, Recording Buddy, Grid Buddy, Chord Buddy, Drum Buddy, Mousewheel Buddy, Board Buddy, Toolbar icons, Toolbar icons RM Orange / RM Teal, Toolbar icons Flat RM Orange / RM Teal, Theme Adjusters RM Orange / RM Teal).
 Télécharger le fichier, puis l'ouvrir avec REAPER : les scripts sont installés et ajoutés à la liste d'actions,
 et le paquet peut être désinstallé proprement. Pas de mises à jour automatiques : pour cela, préférer ReaPack.
 
@@ -289,6 +304,10 @@ Drum Buddy en téléchargement direct :
 Mousewheel Buddy en téléchargement direct :
 https://github.com/renothestraws/reno-mellow-script/raw/main/packages/ReNo_Mellow_Mousewheel_Buddy.ReaperPkg
 
+Board Buddy en téléchargement direct :
+<https://github.com/renothestraws/reno-mellow-script/raw/main/packages/ReNo_Mellow_Board_Buddy.ReaperPkg>
+(installe aussi la page web `BoardBuddy.html` et l'icône de barre d'outils `ReNo_BoardBuddy`).
+
 ## Installation manuelle
 
 **REABACK** : télécharger le dossier `REABACK`, puis charger et lancer `REABACK_Install.lua` depuis la liste d'actions
@@ -311,6 +330,8 @@ de `RecordingBuddy/Data/toolbar_icons` dans `Data/toolbar_icons` de REAPER.
 
 **Drum Buddy** : copier le dossier `DrumBuddy` dans le dossier `Scripts` de REAPER, puis charger
 `ReNo Mellow - Drum Buddy.lua` et `ReNo Mellow - Drum Buddy - Display.lua` dans la liste d'actions.
+
+**Board Buddy** : copier le dossier `BoardBuddy` dans le dossier `Scripts` de REAPER (sans ses sous-dossiers `Data` et `reaper_www_root`), puis charger dans la liste d'actions `ReNo Mellow - Board Buddy.lua`, `ReNo Mellow - Board Buddy - Display.lua` et les actions Knob / Switch / AB voulues (sélection multiple possible) ; copier `BoardBuddy/reaper_www_root/BoardBuddy.html` dans `reaper_www_root` et le contenu de `BoardBuddy/Data/toolbar_icons` dans `Data/toolbar_icons`.
 
 **Strip Buddy** : copier `StripBuddy/ReNo Mellow - Strip Buddy.lua` dans le dossier `Scripts` de REAPER, puis le charger dans la liste d'actions.
 

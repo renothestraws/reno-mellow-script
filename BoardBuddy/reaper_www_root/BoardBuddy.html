@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1d21">
+<title>Board Buddy</title>
+<style>
+  :root {
+    --bg: #1b1d21; --panel: #232529; --cell: #2b2e34; --empty: #202226; --line: #3a3d44;
+    --text: #e6e6e6; --dim: #9a9ea6; --dimmer: #5e626a; --knob: #3b3f46; --edge: #101215;
+    --arc: #15171a; --metal: #6a6e76; --miss: #c8574f; --acc: #3fcf9a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font: 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: none;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+  }
+  header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  #bar { width: 6px; height: 26px; border-radius: 2px; background: var(--dim); }
+  #name { font-weight: 800; font-size: 1.15rem; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--miss); }
+  .dot.ok { background: var(--acc); }
+  .seg { display: flex; gap: 2px; }
+  button {
+    font: inherit; font-weight: 700; color: var(--text); background: var(--cell);
+    border: 1px solid var(--line); border-radius: 7px; min-height: 40px; min-width: 46px; padding: 0 10px;
+  }
+  button.on { background: var(--acc); border-color: var(--acc); color: #111214; }
+  #banner { background: #4a1d1d; color: #ffd4d4; padding: 8px 12px; border-radius: 7px; margin-bottom: 8px; }
+  #banner[hidden] { display: none; }
+  .grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+  .grid + .grid { margin-top: 10px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .cell {
+    position: relative; background: var(--cell); border: 1px solid var(--line); border-radius: 8px;
+    padding: 4px 4px 6px; text-align: center; overflow: hidden; touch-action: none;
+  }
+  .cell.empty { background: var(--empty); border-color: #2c2f35; }
+  .cell.last::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 1px; height: 2px; border-radius: 1px; background: var(--acc); }
+  .top { display: flex; gap: 4px; font-size: .68rem; color: var(--dimmer); white-space: nowrap; }
+  .top .fx { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+  .cell.miss .top .fx, .cell.miss .val { color: var(--miss); }
+  svg { display: block; margin: 2px auto 0; width: 100%; max-width: 74px; height: auto; }
+  .lab { font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .val { font-size: .7rem; color: var(--acc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1em; }
+  .cell.empty .lab, .cell.empty .val { color: var(--dimmer); }
+  footer { margin-top: 10px; color: var(--dimmer); font-size: .72rem; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div id="bar"></div>
+  <div id="name">Board Buddy</div>
+  <div class="dot" id="dot"></div>
+  <div class="seg"><button id="bA">A</button><button id="bB">B</button></div>
+  <div class="seg"><button id="bT">TRK</button><button id="bG">GLB</button></div>
+</header>
+<div id="banner" hidden>Open Board Buddy (or its Display) in REAPER.</div>
+<div class="grid" id="knobs"></div>
+<div class="grid" id="switches"></div>
+<footer>Drag a knob up / down (two fingers or Shift = fine) &middot; tap / hold a switch</footer>
+
+<script>
+"use strict";
+const WEB = "ReNoMellow_BoardBuddy_WEB";
+const POLL = 120;
+const $ = (id) => document.getElementById(id);
+const S = { snap: null, hb: "", hbAt: 0, online: false, ack: "", drag: {}, hold: {} };
+
+/* ---------------- talking to REAPER ---------------- */
+async function api(cmds) {
+  const res = await fetch("/_/" + cmds.join(";"), { cache: "no-store" });
+  return res.text();
+}
+function parse(text) {
+  const ext = {};
+  for (const line of text.split(/\r?\n/)) {
+    const f = line.split("\t");
+    if (f[0] === "EXTSTATE") ext[f[2]] = f.slice(3).join("\t");
+  }
+  return ext;
+}
+
+// one command at a time, acknowledged by the script; knob moves are merged (latest value wins)
+const queue = [];
+let sending = false, seqN = 0;
+function send(op, a1 = "", a2 = "") {
+  if (!S.online) return;
+  if (op === "k_set") {
+    const i = queue.findIndex((q) => q[0] === "k_set" && q[1] === a1);
+    if (i >= 0) { queue[i][2] = a2; return; }
+  }
+  queue.push([op, a1, a2]);
+  pump();
+}
+async function pump() {
+  if (sending) return;
+  sending = true;
+  try {
+    while (queue.length) {
+      const [op, a1, a2] = queue.shift();
+      const seq = Date.now().toString(36) + (++seqN);
+      const v = [seq, op, a1, a2].map((x) => encodeURIComponent(String(x))).join("|");
+      await api([`SET/EXTSTATE/${WEB}/cmd/${encodeURIComponent(v)}`]);
+      const t0 = Date.now();
+      while (S.ack !== seq && Date.now() - t0 < 1500) {
+        await new Promise((r) => setTimeout(r, 25));
+        try { S.ack = parse(await api([`GET/EXTSTATE/${WEB}/ack`])).ack || ""; } catch (e) { break; }
+      }
+    }
+  } catch (e) { /* connection lost: shown by the poller */ }
+  sending = false;
+}
+
+async function poll() {
+  try {
+    const ext = parse(await api([`GET/EXTSTATE/${WEB}/hb`, `GET/EXTSTATE/${WEB}/snap`]));
+    const hb = ext.hb || "";
+    if (hb !== S.hb) { S.hb = hb; S.hbAt = Date.now(); }
+    S.online = hb !== "" && Date.now() - S.hbAt < 2500;
+    if (ext.snap) { try { S.snap = JSON.parse(ext.snap); } catch (e) { } }
+  } catch (e) { S.online = false; }
+  render();
+  setTimeout(poll, POLL);
+}
+
+/* ---------------- drawing ---------------- */
+const A0 = 0.75 * Math.PI, A1 = 2.25 * Math.PI;
+function arc(cx, cy, r, a, b) {
+  const x0 = cx + r * Math.cos(a), y0 = cy + r * Math.sin(a);
+  const x1 = cx + r * Math.cos(b), y1 = cy + r * Math.sin(b);
+  const large = b - a > Math.PI ? 1 : 0;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function knobSvg(v, enabled) {
+  let s = `<svg viewBox="0 0 64 60"><path d="${arc(32, 30, 26, A0, A1)}" stroke="var(--arc)" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  if (enabled && v != null && v > 0.002) s += `<path d="${arc(32, 30, 26, A0, A0 + (A1 - A0) * v)}" stroke="var(--acc)" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  s += `<circle cx="32" cy="30" r="21" fill="var(--edge)"/><circle cx="32" cy="30" r="19" fill="${enabled ? "var(--knob)" : "var(--empty)"}"/>`;
+  if (enabled && v != null) {
+    const a = A0 + (A1 - A0) * v, c = Math.cos(a), sn = Math.sin(a);
+    s += `<line x1="${32 + c * 6}" y1="${30 + sn * 6}" x2="${32 + c * 16}" y2="${30 + sn * 16}" stroke="var(--text)" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  if (!enabled) s += `<text x="32" y="36" text-anchor="middle" font-size="18" fill="var(--dimmer)">+</text>`;
+  return s + "</svg>";
+}
+function switchSvg(on, enabled, pressed) {
+  let s = `<svg viewBox="0 0 64 60">`;
+  if (on && enabled) s += `<circle cx="32" cy="9" r="9" fill="var(--acc)" opacity=".18"/><circle cx="32" cy="9" r="5" fill="var(--acc)"/>`;
+  else s += `<circle cx="32" cy="9" r="5" fill="#2a2c30" stroke="var(--edge)"/>`;
+  s += `<polygon points="${[0, 1, 2, 3, 4, 5].map((i) => { const a = Math.PI / 3 * i; return (32 + 20 * Math.cos(a)).toFixed(1) + "," + (38 + 20 * Math.sin(a)).toFixed(1); }).join(" ")}" fill="var(--edge)"/>`;
+  s += `<circle cx="32" cy="38" r="16" fill="${enabled ? (pressed ? "#44474e" : "var(--metal)") : "var(--empty)"}"/>`;
+  if (!enabled) s += `<text x="32" y="44" text-anchor="middle" font-size="18" fill="var(--dimmer)">+</text>`;
+  return s + "</svg>";
+}
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function build() {
+  const k = $("knobs"), s = $("switches");
+  for (let i = 1; i <= 16; i++) k.insertAdjacentHTML("beforeend", `<div class="cell" id="K${i}"></div>`);
+  for (let i = 1; i <= 8; i++) s.insertAdjacentHTML("beforeend", `<div class="cell" id="S${i}"></div>`);
+  for (let i = 1; i <= 16; i++) knobEvents($("K" + i), i);
+  for (let i = 1; i <= 8; i++) switchEvents($("S" + i), i);
+}
+
+const cache = {};
+function renderCell(id, html, cls) {
+  const el = $(id);
+  if (cache[id] !== html + cls) { cache[id] = html + cls; el.innerHTML = html; el.className = cls; }
+}
+
+function render() {
+  $("dot").classList.toggle("ok", S.online);
+  $("banner").hidden = S.online;
+  const sn = S.snap;
+  if (!sn) return;
+  document.documentElement.style.setProperty("--acc", sn.acc || "#3fcf9a");
+  $("name").textContent = sn.name;
+  $("bar").style.background = sn.glob ? "var(--acc)" : (sn.col || "var(--dim)");
+  $("bA").classList.toggle("on", sn.page === "A");
+  $("bB").classList.toggle("on", sn.page === "B");
+  $("bT").classList.toggle("on", !sn.glob);
+  $("bG").classList.toggle("on", !!sn.glob);
+  for (let i = 1; i <= 16; i++) {
+    const d = sn.k[i - 1] || { e: true };
+    const drag = S.drag[i];
+    const v = drag ? drag.v : d.v;
+    const top = `<div class="top"><span>K${String(i).padStart(2, "0")}</span><span class="fx">${esc(d.fxn)}</span></div>`;
+    const html = d.e
+      ? top + knobSvg(null, false) + `<div class="lab">empty</div><div class="val"></div>`
+      : top + knobSvg(v, !d.m) + (d.act2 ? "" : "") + `<div class="lab">${esc(d.lab)}</div><div class="val">${esc(d.act2 ? "< turn >" : d.txt)}</div>`;
+    renderCell("K" + i, html, "cell" + (d.e ? " empty" : "") + (d.m ? " miss" : "") + (sn.last === "K" + i ? " last" : ""));
+  }
+  for (let i = 1; i <= 8; i++) {
+    const d = sn.s[i - 1] || { e: true };
+    const top = `<div class="top"><span>S${String(i).padStart(2, "0")}</span><span class="fx">${esc(d.fxn)}</span></div>`;
+    const html = d.e
+      ? top + switchSvg(false, false, false) + `<div class="lab">empty</div><div class="val"></div>`
+      : top + switchSvg(!!d.on, !d.m, !!S.hold[i]) + `<div class="lab">${esc(d.lab)}</div><div class="val">${esc(d.txt)}</div>`;
+    renderCell("S" + i, html, "cell" + (d.e ? " empty" : "") + (d.m ? " miss" : "") + (sn.last === "S" + i ? " last" : ""));
+  }
+}
+
+/* ---------------- gestures ---------------- */
+function slotData(kind, i) { return S.snap && (kind === "K" ? S.snap.k : S.snap.s)[i - 1]; }
+
+function knobEvents(el, i) {
+  const pointers = new Map();
+  el.addEventListener("pointerdown", (e) => {
+    const d = slotData("K", i);
+    if (!d || d.e || d.m) return;
+    el.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, e.clientY);
+    if (pointers.size === 1) {
+      S.drag[i] = { v: d.v ?? 0.5, y: e.clientY, acc: 0, act2: !!d.act2 };
+      send("sel", "K" + i);
+    }
+    e.preventDefault();
+  });
+  el.addEventListener("pointermove", (e) => {
+    const g = S.drag[i];
+    if (!g || !pointers.has(e.pointerId)) return;
+    const dy = e.clientY - pointers.get(e.pointerId);
+    pointers.set(e.pointerId, e.clientY);
+    if (pointers.size > 1 && e.pointerId !== [...pointers.keys()][0]) return; // move with the first finger only
+    const fine = e.shiftKey || pointers.size > 1;
+    if (g.act2) {
+      g.acc -= dy;
+      while (Math.abs(g.acc) >= 14) { const d = g.acc > 0 ? 1 : -1; send("k_d", i, d); g.acc -= d * 14; }
+      return;
+    }
+    g.v = Math.min(1, Math.max(0, g.v - dy * (fine ? 0.001 : 0.005)));
+    send("k_set", i, g.v.toFixed(4));
+    render();
+  });
+  const end = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0 && S.drag[i]) setTimeout(() => { delete S.drag[i]; }, 400);
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+
+function switchEvents(el, i) {
+  el.addEventListener("pointerdown", (e) => {
+    const d = slotData("S", i);
+    if (!d || d.e || d.m) return;
+    el.setPointerCapture(e.pointerId);
+    S.hold[i] = true;
+    send("s_down", i);
+    render();
+    e.preventDefault();
+  });
+  const up = () => {
+    if (!S.hold[i]) return;
+    delete S.hold[i];
+    send("s_up", i);
+    render();
+  };
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
+}
+
+$("bA").onclick = () => { if (S.snap && S.snap.page !== "A") send("page"); };
+$("bB").onclick = () => { if (S.snap && S.snap.page !== "B") send("page"); };
+$("bT").onclick = () => { if (S.snap && S.snap.glob) send("tg"); };
+$("bG").onclick = () => { if (S.snap && !S.snap.glob) send("tg"); };
+
+build();
+poll();
+</script>
+</body>
+</html>
