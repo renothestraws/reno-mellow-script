@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons Flat RM Teal (143 icônes plates)
+-- @description ReNo Mellow - Toolbar icons Flat RM Teal (147 icônes plates)
 -- @author ReNo Mellow
--- @version 1.0
+-- @version 1.1
 -- @metapackage
--- @about Jeu de 143 icônes de barre d'outils plates assorti au thème Default 7.0 RM Teal : dessin seul gris clair au repos, plus clair au survol, tuile vert RM #6CD9C7 avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmt_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
--- @changelog Première version : 143 icônes plates RM Teal (toolbar_icons_rmt_flat_)
+-- @about Jeu de 147 icônes de barre d'outils plates assorti au thème Default 7.0 RM Teal : dessin seul gris clair au repos, plus clair au survol, tuile vert RM #6CD9C7 avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmt_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
+-- @changelog Ajout de 4 icônes : phase_align (Phase Align), correct_clicks (Correct Pop and clicks), crossfade_editor (Crossfade editor), dynamic_split (Dynamic split)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_add.png > toolbar_icons/toolbar_icons_rmt_flat_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_auto_crossfade.png > toolbar_icons/toolbar_icons_rmt_flat_auto_crossfade.png
@@ -434,5 +434,17 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_warning.png > toolbar_icons/200/toolbar_icons_rmt_flat_warning.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_zoom_in.png > toolbar_icons/200/toolbar_icons_rmt_flat_zoom_in.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_zoom_out.png > toolbar_icons/200/toolbar_icons_rmt_flat_zoom_out.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_phase_align.png > toolbar_icons/toolbar_icons_rmt_flat_phase_align.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_correct_clicks.png > toolbar_icons/toolbar_icons_rmt_flat_correct_clicks.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_crossfade_editor.png > toolbar_icons/toolbar_icons_rmt_flat_crossfade_editor.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_phase_align.png > toolbar_icons/150/toolbar_icons_rmt_flat_phase_align.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_correct_clicks.png > toolbar_icons/150/toolbar_icons_rmt_flat_correct_clicks.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_crossfade_editor.png > toolbar_icons/150/toolbar_icons_rmt_flat_crossfade_editor.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_phase_align.png > toolbar_icons/200/toolbar_icons_rmt_flat_phase_align.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_correct_clicks.png > toolbar_icons/200/toolbar_icons_rmt_flat_correct_clicks.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_crossfade_editor.png > toolbar_icons/200/toolbar_icons_rmt_flat_crossfade_editor.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/toolbar_icons_rmt_flat_dynamic_split.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/150/toolbar_icons_rmt_flat_dynamic_split.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/200/toolbar_icons_rmt_flat_dynamic_split.png
 
 -- Méta-paquet : ce fichier n'est pas installé, il décrit seulement le jeu d'icônes.

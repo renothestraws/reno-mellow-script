@@ -710,6 +710,49 @@ def reaback_toolbar(d):
     d.poly([(20.2, 19.6), (20.2, 23.4), (23.2, 21.5)], "w"); d.rect(23.2, 19.6, 24, 23.4, "w", rad=0.2)
 
 
+def phase_align(d):
+    # deux formes d'onde alignees sur une ligne de phase
+    d.wave(4, 26, 9, 4.2, "b", 1.5, cycles=2)
+    d.wave(4, 26, 21, 4.2, "g", 1.5, cycles=2)
+    d.line([(9.5, 3.5), (9.5, 26.5)], "y", 1.2)
+    d.line([(20.5, 3.5), (20.5, 26.5)], "y", 1.2)
+def correct_clicks(d):
+    # forme d'onde avec un clic rouge, et l'etincelle de la correction
+    pts = [(4 + i * 0.5, 17 + 3.2 * math.sin(i * 0.5)) for i in range(17)]
+    d.line(pts, "b", 1.5)
+    d.line([(12, pts[-1][1]), (13, 4.5), (14, 27), (15, 17)], "r", 1.4)
+    pts2 = [(15 + i * 0.5, 17 + 3.2 * math.sin(i * 0.5 + 1.2)) for i in range(23)]
+    d.line(pts2, "b", 1.5)
+    star = []
+    for i in range(8):
+        r = 4.2 if i % 2 == 0 else 1.4; a = math.radians(-90 + i * 45)
+        star.append((22 + r * math.cos(a), 7.5 + r * math.sin(a)))
+    d.poly(star, "y")
+
+
+def crossfade_editor(d):
+    # deux items qui se chevauchent, courbes de fondu, crayon d'edition
+    d.rect(3.5, 7, 18, 20, "d", fill=False, wd=1.0, rad=1)
+    d.rect(10, 7, 26.5, 20, "d", fill=False, wd=1.0, rad=1)
+    d.line([(10, 8), (13.5, 9.5), (16, 13.5), (18, 19)], "b", 1.6)
+    d.line([(10, 19), (12, 13.5), (14.5, 9.5), (18, 8)], "g", 1.6)
+    d.circ(22, 23.5, 6.2, "bgk")
+    d.poly([(17.5, 26), (24, 19.5), (26.3, 21.8), (19.8, 28.3)], "y")
+    d.poly([(17.5, 26), (19.8, 28.3), (16.6, 29.2)], "w")
+
+
+def dynamic_split(d):
+    # transitoires au-dessus du seuil, coupes sur chaque attaque
+    d.rect(3.5, 6, 26.5, 24, "b", rad=1)
+    for x0 in (5, 12.5, 20):
+        pts = [(x0 + i * 0.45, 15 + (6.5 * math.exp(-i / 3.2)) * (1 if i % 2 else -1)) for i in range(13)]
+        d.line(pts, "inv", 0.8)
+    d.line([(4.5, 10.5), (25.5, 10.5)], "y", 0.9)
+    for x in (12, 19.5):
+        d.line([(x, 3.5), (x, 26.5)], "bgk", 3.2)
+        d.line([(x, 3.5), (x, 26.5)], "r", 1.3)
+
+
 ICONS = [
     ("project_settings", project_settings, "Project settings..."),
     ("open_project", open_project, "Open project..."),
@@ -854,6 +897,10 @@ ICONS = [
     ("reaback_next", reaback_next, "REABACK: Next"),
     ("reaback_stop", reaback_stop, "REABACK: Stop"),
     ("reaback_toolbar", reaback_toolbar, "REABACK: open REABACK toolbar"),
+    ("phase_align", phase_align, "Phase Align"),
+    ("correct_clicks", correct_clicks, "Correct Pop and clicks"),
+    ("crossfade_editor", crossfade_editor, "Crossfade editor"),
+    ("dynamic_split", dynamic_split, "Dynamic split"),
 ]
 WIDE = {"render_project": 3}
 
