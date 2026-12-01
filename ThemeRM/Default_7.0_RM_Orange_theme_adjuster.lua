@@ -1,8 +1,8 @@
 -- @description Default 7.0 RM Orange (thème + Theme Adjuster)
 -- @author ReNo Mellow
--- @version 1.2
+-- @version 1.3
 -- @about Thème REAPER Default 7.0 RM Orange : le thème Default 7.0 aux couleurs des plug-ins ReNo Mellow (gris RM, accent orange #FF941F), potards argentés, faders argentés, transport plat, armement rond, VU-mètres en dégradé vert / jaune (vers -18 dB) / rouge, police Arial. Installe le thème (ColorThemes) et son Theme Adjuster (action Default_7.0_RM_Orange_theme_adjuster).
--- @changelog Dégradé des vu-mètres recalé : jaune à -18 dBFS (échelle -90 à +6 dB)
+-- @changelog Grille de l'arrangement et de l'éditeur MIDI plus visible (mesures, temps et sous-divisions)
 -- @provides
 --   [theme] Default_7.0_RM_Orange.ReaperThemeZip
 --   RM_Orange_theme_adjuster_images/always_hide.png > RM_Orange_theme_adjuster_images/always_hide.png
