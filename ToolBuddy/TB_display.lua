@@ -96,15 +96,33 @@ local first_frame = true
 local DOCK_SEC, DOCK_KEY = "ReNo_Buddy_Dock", (CTX == "midi") and "ToolBuddy_MIDI" or "ToolBuddy"
 local function dock_saved() return tonumber(reaper.GetExtState(DOCK_SEC, DOCK_KEY)) or 0 end
 local dock_next, is_docked = nil, false
+-- dock state: read again only when the mouse is released (no flicker while dragging);
+-- a docked -> floating change is saved after 2 s only, because when REAPER closes the
+-- dockers go away before the script stops and the docker would otherwise be forgotten
+local saved_dock, undock_since = nil, nil
+local function dock_save(v) v = tostring(v); saved_dock = v; reaper.SetExtState(DOCK_SEC, DOCK_KEY, v, true) end
 local function dock_track()
+  if ImGui.IsMouseDown(ctx, ImGui.MouseButton_Left) then return end
   local d = ImGui.IsWindowDocked(ctx)
-  if d ~= is_docked then
-    is_docked = d
-    reaper.SetExtState(DOCK_SEC, DOCK_KEY, d and tostring(ImGui.GetWindowDockID(ctx)) or "0", true)
+  if d then
+    undock_since = nil
+    is_docked = true
+    local id = tostring(ImGui.GetWindowDockID(ctx))
+    if id ~= saved_dock and id ~= "0" then dock_save(id) end
+  else
+    is_docked = false
+    if saved_dock ~= "0" then
+      undock_since = undock_since or reaper.time_precise()
+      if reaper.time_precise() - undock_since > 2 then dock_save("0"); undock_since = nil end
+    end
   end
 end
+saved_dock = reaper.GetExtState(DOCK_SEC, DOCK_KEY)
 local function dock_menu_item()
-  if ImGui.MenuItem(ctx, "Dock in REAPER docker", nil, is_docked) then dock_next = is_docked and 0 or -1 end
+  if ImGui.MenuItem(ctx, "Dock in REAPER docker", nil, is_docked) then
+    dock_next = is_docked and 0 or -1
+    if dock_next == 0 then dock_save("0") end
+  end
 end
 
 local function text_size()

@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - Grid Buddy
 -- @author ReNo Mellow
--- @version 1.6
+-- @version 1.7
 -- @about Grille de l'arrangement et de l'éditeur MIDI dans une fenêtre à 2 onglets : type (straight, triplet, quintolet, septolet, pointé, swing), tailles de 1/128 à 4, diviseur et limites, snap, lien avec l'éditeur MIDI (option « Use the same grid division »), deux mini Displays indépendants, arrangement et éditeur MIDI (molette = taille), et actions isolées. D'après Gridbox de FeedTheCat. Nécessite ReaImGui.
--- @changelog Display dockable : « Dock in REAPER docker » dans son menu (cocher / décocher), état retenu au prochain lancement (clic sur le Display, en bas du menu de grille)
+-- @changelog Display docké : il reste dans son docker au redémarrage de REAPER et ne saute plus pendant qu'on le déplace
 -- @provides
 --   GB_lib.lua
 --   GB_startup.lua

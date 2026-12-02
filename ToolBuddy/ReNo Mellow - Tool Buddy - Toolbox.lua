@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - Tool Buddy
 -- @author ReNo Mellow
--- @version 1.12
+-- @version 1.13
 -- @about Un même raccourci, plusieurs outils, dans l'arrangement et dans l'éditeur MIDI : choix de l'outil actif (actions main / alt / alt2) dans une toolbox ReaImGui, avec armement par clic droit.
--- @changelog Display dockable : « Dock in REAPER docker » dans son menu (cocher / décocher), état retenu au prochain lancement (clic droit sur le Display)
+-- @changelog Display docké : il reste dans son docker au redémarrage de REAPER et ne saute plus pendant qu'on le déplace
 -- @provides
 --   [main] ReNo Mellow - Tool Buddy (alt).lua
 --   [main] ReNo Mellow - Tool Buddy (alt2).lua
