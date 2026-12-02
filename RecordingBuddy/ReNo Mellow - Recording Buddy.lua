@@ -1,8 +1,8 @@
 -- @description Recording Buddy (rehearse and record a loop in several passes)
 -- @author ReNo Mellow
--- @version 1.2
+-- @version 1.3
 -- @about Fenêtre à 2 onglets pour répéter puis enregistrer une boucle en plusieurs passes (pré-roll en mesures ou en ms, vitesse de lecture avec hauteur conservée, lecture ou enregistrement en auto-punch, pause entre les passes), mini Display et actions Start-Stop / Stop. Nécessite ReaImGui.
--- @changelog Display dockable : case « Dock the Display in a REAPER docker » dans l'onglet Set up, état retenu au prochain lancement
+-- @changelog Display docké : il reste dans son docker au redémarrage de REAPER et ne saute plus pendant qu'on le déplace
 -- @provides
 --   RecBuddy_lib.lua
 --   RecBuddy_startup.lua

@@ -334,20 +334,66 @@ end
 -- docker, 0 = floating) is kept in an ExtState and restored at launch
 local dock_next = tonumber(get("disp_dock", "0")) or 0 -- applied on the first frame
 local is_docked = false
+-- REAPER theme colour behind a docked Display (docker background), as 0xRRGGBBAA
+local function theme_bg_rgba()
+  local c = -1
+  if reaper.GetThemeColor then
+    c = reaper.GetThemeColor("docker_bg", 0)
+    if not c or c < 0 then c = reaper.GetThemeColor("col_main_bg2", 0) end
+  end
+  if not c or c < 0 then return nil end
+  local r, g, b = reaper.ColorFromNative(c)
+  return (r << 24) | (g << 16) | (b << 8) | 0xFF
+end
+
+-- docked windows ignore the background alpha: the opacity then mixes the Display's own
+-- background with the theme colour (minimum opacity = the theme colour)
+local function docked_bg(own, a)
+  local t = theme_bg_rgba()
+  if not t then return own end
+  local function ch(c, s) return (c >> s) & 0xFF end
+  local function mix(s) return math.floor(ch(t, s) * (1 - a) + ch(own, s) * a + 0.5) end
+  return (mix(24) << 24) | (mix(16) << 16) | (mix(8) << 8) | 0xFF
+end
+-- dock state: read again only when the mouse is released (no flicker while dragging);
+-- a docked -> floating change is saved after 2 s only, because when REAPER closes the
+-- dockers go away before the script stops and the docker would otherwise be forgotten
+local saved_dock, undock_since = nil, nil
+local function dock_save(v) v = tostring(v); saved_dock = v; set("disp_dock", v) end
+local function dock_track()
+  if ImGui.IsMouseDown(ctx, ImGui.MouseButton_Left) then return end
+  local d = ImGui.IsWindowDocked(ctx)
+  if d then
+    undock_since = nil
+    is_docked = true
+    local id = tostring(ImGui.GetWindowDockID(ctx))
+    if id ~= saved_dock and id ~= "0" then dock_save(id) end
+  else
+    is_docked = false
+    if saved_dock ~= "0" then
+      undock_since = undock_since or reaper.time_precise()
+      if reaper.time_precise() - undock_since > 2 then dock_save("0"); undock_since = nil end
+    end
+  end
+end
+saved_dock = get("disp_dock", "0")
 
 local function draw()
   local flags = ImGui.WindowFlags_NoTitleBar | ImGui.WindowFlags_NoScrollbar | ImGui.WindowFlags_NoCollapse
   if dock_next then ImGui.SetNextWindowDockID(ctx, dock_next); dock_next = nil end
   if not is_docked then flags = flags | ImGui.WindowFlags_AlwaysAutoResize end
   font_size, opacity = read_size(), read_opacity()
-  ImGui.SetNextWindowBgAlpha(ctx, opacity)
-  local visible, open = ImGui.Begin(ctx, TITLE, true, flags)
-  if not visible then return open end
-  local docked_now = ImGui.IsWindowDocked(ctx)
-  if docked_now ~= is_docked then
-    is_docked = docked_now
-    set("disp_dock", docked_now and tostring(ImGui.GetWindowDockID(ctx)) or "0")
+  local pushed_bg = false
+  if is_docked then
+    ImGui.PushStyleColor(ctx, ImGui.Col_WindowBg, docked_bg(ImGui.GetStyleColor(ctx, ImGui.Col_WindowBg) | 0xFF, opacity))
+    pushed_bg = true
+  else
+    ImGui.SetNextWindowBgAlpha(ctx, opacity)
   end
+  local visible, open = ImGui.Begin(ctx, TITLE, true, flags)
+  if pushed_bg then ImGui.PopStyleColor(ctx) end
+  if not visible then return open end
+  dock_track()
   ImGui.PushFont(ctx, fonts[font_size] or fonts[16])
 
   -- Strip Buddy button: the toolbar icon (normal / hover / on), click = open or close the window
@@ -438,6 +484,7 @@ local function draw()
     ImGui.Separator(ctx)
     if ImGui.MenuItem(ctx, "Dock in REAPER docker", nil, is_docked) then
       dock_next = is_docked and 0 or -1
+      if dock_next == 0 then dock_save("0") end
     end
     local st = get("disp_startup", "1") ~= "0"
     if ImGui.MenuItem(ctx, "Reopen when REAPER starts", nil, st) then
