@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.9
--- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Reaback Set up : boutons « 17. Create subtitle track » (les notes des items vides de la piste Lyrics deviennent des sous-titres vidéo : un seul Video processor en FX de piste sur la piste Subtitles, style conservé à chaque reconstruction) et « 18. Subtitle style »
+-- @version 1.10
+-- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, External Synchronization, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
+-- @changelog Nouveau bouton « External Synchronization » dans la fenêtre principale : à l'arrêt ou en pause, la synchronisation externe (action 40620, réglée avec Reaback Set up) est activée et attend le signal ; 5 secondes après le début de la lecture elle se désactive, et elle se réactive instantanément au prochain arrêt ou à la prochaine pause.
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -808,6 +808,50 @@ local function action_name(id)
 end
 local nameAutoStop, nameSmooth = action_name(cmdAutoStop), action_name(cmdSmooth)
 
+-- External synchronization (button "External Synchronization")
+-- Option 40620: Toggle external timecode synchronization (configured with Reaback Set up).
+-- When the button is lit: stopped or paused = external sync ON (waits for the signal);
+-- 5 seconds after playback starts, external sync is switched OFF until the next pause or stop,
+-- where it is switched back ON at once.
+local cmdExtSync    = 40620
+local nameExtSync   = action_name(cmdExtSync)
+local EXT_DELAY     = 5.0        -- seconds of playback before the external sync is released
+local extAuto       = reaper.GetExtState("REABACK_settings", "extsync") == "1"
+local extPlayT      = nil        -- time when the current playback started
+local extReleased   = false      -- release already done for this playback
+
+local function extsync_set(want)         -- want: true = on, false = off (only acts when needed)
+  local on = reaper.GetToggleCommandState(cmdExtSync) == 1
+  if on ~= want then reaper.Main_OnCommand(cmdExtSync, 0) end
+end
+
+local function extsync_tick()
+  if not extAuto then return end
+  local playing = (reaper.GetPlayState() & 1) == 1
+  if playing then
+    local now = reaper.time_precise()
+    if not extPlayT then extPlayT = now; extReleased = false end
+    if not extReleased and now - extPlayT >= EXT_DELAY then
+      extsync_set(false)
+      extReleased = true
+    end
+  else
+    extPlayT, extReleased = nil, false
+    extsync_set(true)                    -- stop or pause: external sync on, instantly
+  end
+end
+
+local function extsync_toggle()
+  extAuto = not extAuto
+  reaper.SetExtState("REABACK_settings", "extsync", extAuto and "1" or "0", true)
+  extPlayT, extReleased = nil, false
+  if extAuto then
+    extsync_tick()
+  else
+    extsync_set(false)                   -- button off: back to the normal transport
+  end
+end
+
 -- SWS/AW: Toggle count-in before playback (needs the SWS extension; 0 if not found)
 local cmdCountIn  = reaper.NamedCommandLookup("_SWS_AWCOUNTPLAYTOG")
 local nameCountIn = action_name(cmdCountIn)
@@ -957,6 +1001,18 @@ local function transport_buttons()
   ImGui.SameLine(ctx)
   if ImGui.Button(ctx, "Zoom all", bw, 28) then zoom_all() end
   tip("Zoom on the whole project")
+  -- External synchronization (full width)
+  local ew = ImGui.GetContentRegionAvail(ctx)
+  if extAuto then push_on_colors() end
+  local label = "External Synchronization"
+  if extAuto then label = label .. (extReleased and "  (released)" or "  (waiting for signal)") end
+  if ImGui.Button(ctx, label .. "##extsync", ew, 28) then
+    if cmdExtSync ~= 0 then extsync_toggle() end
+  end
+  if extAuto then ImGui.PopStyleColor(ctx, 3) end
+  tip("Stopped or paused: external timecode sync ON (waits for the signal). "
+    .. EXT_DELAY .. " s after playback starts: sync OFF until the next pause or stop. Click again to turn the function off. "
+    .. (nameExtSync ~= "" and ("Action: " .. nameExtSync) or ""))
 end
 
 -- Rename popup (opened by Shift+click on a region)
@@ -1433,6 +1489,7 @@ load_comments()
 
 local function loop()
   sync_toggles()
+  extsync_tick()
   sync(false)
   if dirty then rebuild() end
   bridge_poll()
