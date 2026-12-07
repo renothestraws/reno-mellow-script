@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.11
+-- @version 1.12
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, External Synchronization, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Correctif : le bouton External Synchronization provoquait l'erreur « PopStyleColor too many times » au clic. Il est aussi ajouté à la télécommande web (REABACK.html), allumé en vert quand la fonction est active.
+-- @changelog La liste des régions défile automatiquement jusqu'à la chanson en cours (boutons Next / Previous, avance automatique) quand elle n'est pas visible.
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -954,6 +954,8 @@ local function toggle_button(label, cmd, name, w, h)
   if clicked and found then reaper.Main_OnCommand(cmd, 0) end
 end
 
+local lastFocusKey = nil     -- song last brought into view in the region list
+
 -- Transport rows:  [Previous] [Play/Stop] [Stop] [Next]
 --                  [Metronome] [Count-in] [Zoom all]
 -- Play/Stop: see playstop_action (lit while playing)
@@ -1082,6 +1084,19 @@ local function draw()
   local scrolling = false
   local total, totalAll = 0, 0
 
+  -- Keeps the current song visible: when the song under the play position (or the edit cursor)
+  -- changes (Next / Previous, auto advance...) and its row is out of view, the list scrolls to it
+  local focusPos = reaper.GetCursorPosition()
+  if (reaper.GetPlayState() & 7) ~= 0 then focusPos = reaper.GetPlayPosition() end
+  local focusKey
+  for _, row in ipairs(rows) do
+    local fr = row.r
+    if row.depth == 0 and not fr.disabled and focusPos >= fr.pos - EPS and focusPos < fr.rgnend then focusKey = fr.key; break end
+  end
+  local scrollToKey
+  if focusKey and focusKey ~= lastFocusKey then scrollToKey = focusKey end
+  if focusKey then lastFocusKey = focusKey end
+
   -- Position de lecture (lecture / pause / enregistrement) et sélection temporelle
   local curpos
   if (reaper.GetPlayState() & 7) ~= 0 then curpos = reaper.GetPlayPosition() end
@@ -1123,6 +1138,10 @@ local function draw()
 
       local idLabel = r.disabled and "OFF" or tostring(r.id)
       local clicked = ImGui.Selectable(ctx, idLabel, selected[r.key] == true, selFlags, 0, isPlaying and hBig or 0)
+      if scrollToKey == r.key then
+        if not ImGui.IsItemVisible(ctx) then ImGui.SetScrollHereY(ctx, 0.5) end
+        scrollToKey = nil
+      end
       local dbl = ImGui.IsItemHovered(ctx) and ImGui.IsMouseDoubleClicked(ctx, 0)
       if clicked then
         local mods = ImGui.GetKeyMods(ctx)
