@@ -133,6 +133,7 @@
     <button id="bFollow" class="lit">Follow</button>
     <button id="bEdit">Edit</button>
     <button id="bLive" style="grid-column: 1 / -1">Live loop</button>
+    <button id="bExt" style="grid-column: 1 / -1">External Synchronization</button>
   </div>
 </header>
 
@@ -406,6 +407,9 @@ function renderLive() {
   $("bAutoStop").classList.toggle("lit", S.autoStop);
   $("bSmooth").classList.toggle("lit", S.smooth);
   $("bLive").classList.toggle("lit", !!S.tr.rep);
+  const ext = (S.snap && S.snap.ext) || 0;
+  $("bExt").classList.toggle("lit", ext > 0);
+  $("bExt").textContent = ext === 1 ? "External Synchronization (waiting for signal)" : ext === 2 ? "External Synchronization (released)" : "External Synchronization";
   $("bLive").disabled = !S.online;
   $("bPrev").disabled = $("bNext").disabled = !S.online;
   $("bStop").disabled = !S.online && !(st === 1 || st === 5);
@@ -481,6 +485,7 @@ $("bStop").onclick = () => { S.online ? send("stop") : direct(CFG.stopPlayingId)
 // Live loop: loop off -> loop on + time selection on the nested (child) region at the current position (parent if none);
 // loop on -> loop off + time selection back on the parent region
 $("bLive").onclick = () => send("liveloop");
+$("bExt").onclick = () => send("extsync");
 $("bPrev").onclick = () => send("prev");
 $("bNext").onclick = () => send("next");
 $("bMetro").onclick = () => direct(CFG.metroId);

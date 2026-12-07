@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.10
+-- @version 1.11
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, External Synchronization, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Nouveau bouton « External Synchronization » dans la fenêtre principale : à l'arrêt ou en pause, la synchronisation externe (action 40620, réglée avec Reaback Set up) est activée et attend le signal ; 5 secondes après le début de la lecture elle se désactive, et elle se réactive instantanément au prochain arrêt ou à la prochaine pause.
+-- @changelog Correctif : le bouton External Synchronization provoquait l'erreur « PopStyleColor too many times » au clic. Il est aussi ajouté à la télécommande web (REABACK.html), allumé en vert quand la fonction est active.
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -1003,13 +1003,13 @@ local function transport_buttons()
   tip("Zoom on the whole project")
   -- External synchronization (full width)
   local ew = ImGui.GetContentRegionAvail(ctx)
-  if extAuto then push_on_colors() end
+  local extOn = extAuto                       -- state frozen for this frame: the click below changes extAuto
+  if extOn then push_on_colors() end
   local label = "External Synchronization"
-  if extAuto then label = label .. (extReleased and "  (released)" or "  (waiting for signal)") end
-  if ImGui.Button(ctx, label .. "##extsync", ew, 28) then
-    if cmdExtSync ~= 0 then extsync_toggle() end
-  end
-  if extAuto then ImGui.PopStyleColor(ctx, 3) end
+  if extOn then label = label .. (extReleased and "  (released)" or "  (waiting for signal)") end
+  local extClicked = ImGui.Button(ctx, label .. "##extsync", ew, 28)
+  if extOn then ImGui.PopStyleColor(ctx, 3) end
+  if extClicked and cmdExtSync ~= 0 then extsync_toggle() end
   tip("Stopped or paused: external timecode sync ON (waits for the signal). "
     .. EXT_DELAY .. " s after playback starts: sync OFF until the next pause or stop. Click again to turn the function off. "
     .. (nameExtSync ~= "" and ("Action: " .. nameExtSync) or ""))
@@ -1320,6 +1320,7 @@ local function build_snapshot()
   local o = {}
   o[#o + 1] = '{"v":1,"ts":[' .. jnum(ts_s) .. ',' .. jnum(ts_e) .. ']'
   o[#o + 1] = ',"play":' .. ((reaper.GetPlayState() & 1) == 1 and 1 or 0) .. ',"loop":' .. (reaper.GetSetRepeat(-1) == 1 and 1 or 0) .. ',"metro":' .. tog(cmdMetro) .. ',"count":' .. tog(cmdCountIn)
+  o[#o + 1] = ',"ext":' .. (extAuto and (extReleased and 2 or 1) or 0)    -- External Synchronization: 0 off, 1 waiting, 2 released
   o[#o + 1] = ',"cmdMetro":' .. tostring(cmdMetro or 0) .. ',"cmdCount":' .. tostring(cmdCountIn or 0)
   o[#o + 1] = ',"pending":' .. jbool(is_pending()) .. ',"overflow":' .. jbool(overflow)
   o[#o + 1] = ',"tops":' .. activeTops .. ',"nested":' .. nestedCount .. ',"disabled":' .. disabledCount
@@ -1421,6 +1422,8 @@ local function handle_remote(op, a1, a2)
     playstop_action()
   elseif op == "liveloop" then
     liveloop_action()
+  elseif op == "extsync" then
+    if cmdExtSync ~= 0 then extsync_toggle() end
   end
 end
 
