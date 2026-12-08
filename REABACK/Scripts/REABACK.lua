@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.12
+-- @version 1.13
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, External Synchronization, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog La liste des régions défile automatiquement jusqu'à la chanson en cours (boutons Next / Previous, avance automatique) quand elle n'est pas visible.
+-- @changelog Next / Previous : on ne passe plus que d'une chanson à l'autre ; après la dernière chanson, Next revient à la première (ID 1) au lieu d'une région nestée.
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -746,8 +746,16 @@ end
 local function go_relative(dir)
   local cursor_pos = reaper.GetCursorPosition()
   local regions = {}
+  local all = {}
   for _, r in ipairs(read_regions()) do
-    if not r.disabled then regions[#regions + 1] = r end
+    if not r.disabled then all[#all + 1] = r end
+  end
+  for _, b in ipairs(all) do                    -- songs only: a region contained in another one is nested
+    local nested = false
+    for _, a in ipairs(all) do
+      if a ~= b and contains(a, b) then nested = true; break end
+    end
+    if not nested then regions[#regions + 1] = b end
   end
   table.sort(regions, function(a, b) return a.id < b.id end)
 
