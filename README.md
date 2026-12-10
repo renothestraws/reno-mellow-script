@@ -191,6 +191,9 @@ Jeu de 147 icônes `toolbar_icons_reno_<outil>.png` (90 × 30 pour les trois ét
   Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, export txt).
 - Actions isolées à associer à des raccourcis clavier ou MIDI : **REABACK_PlayStop**, **_Stop**, **_Previous**,
   **_Next**, **_LiveLoop**.
+- **Sélection automatique de la chanson** : au démarrage de la lecture, la région mère sous la tête de lecture
+  est mise en sélection temporelle (fenêtre REABACK ouverte : quelle que soit la façon de lancer la lecture ;
+  action REABACK_PlayStop : toujours). Rien ne change si la boucle est active (Live loop).
 - **Reaback Set up** : raccourcis de configuration et de construction de la session, et section **Export to B.Beat**.
 - **Live preferences** (bouton 10 de Reaback Set up) : applique en un clic les préférences REAPER de scène
   (projet au démarrage, template ReaBack, seeking / smooth seek, carte son ouverte, tiny fades, boutons des items, vidéo).

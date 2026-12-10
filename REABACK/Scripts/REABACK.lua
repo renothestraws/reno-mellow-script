@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.13
+-- @version 1.14
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, External Synchronization, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Next / Previous : on ne passe plus que d'une chanson à l'autre ; après la dernière chanson, Next revient à la première (ID 1) au lieu d'une région nestée.
+-- @changelog Au démarrage de la lecture (bouton Play/Stop, barre d'espace, téléphone, action isolée...), la région mère (chanson) sous la tête de lecture est automatiquement mise en sélection temporelle (sauf si la boucle est active).
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -882,8 +882,48 @@ end
 --   playing + loop on  -> loop off, time selection moved to the parent (top-level) region under the play cursor
 --   playing + loop off -> same as Stop
 --   not playing        -> play
+-- Parent (top-level, enabled) region containing pos, or nil
+local function parent_at(pos)
+  if dirty then rebuild() end
+  for _, t in ipairs(tops) do
+    if not t.disabled and pos >= t.pos and pos < t.rgnend then return t end
+  end
+end
+
+-- Time-selects the parent region at pos (only when repeat is off, so a Live loop is never broken)
+local function select_parent_at(pos)
+  if reaper.GetSetRepeat(-1) == 1 then return end
+  local t = parent_at(pos)
+  if not t then return end
+  local ts_s, ts_e = reaper.GetSet_LoopTimeRange(false, false, 0, 0, false)
+  if math.abs(ts_s - t.pos) > EPS or math.abs(ts_e - t.rgnend) > EPS then
+    reaper.GetSet_LoopTimeRange(true, false, t.pos, t.rgnend, false)
+  end
+end
+
+-- Playback start watcher (any source: this window, space bar, web remote, standalone actions...).
+-- From stop: the song at the edit cursor (where playback starts; also correct with a count-in / pre-roll),
+-- else the one under the play position. From pause: the song under the play position.
+local lastPlayState = reaper.GetPlayState()
+local function playstart_tick()
+  local st = reaper.GetPlayState()
+  local wasPlaying = (lastPlayState & 1) == 1
+  local wasPaused  = (lastPlayState & 2) == 2
+  if (st & 1) == 1 and not wasPlaying then
+    local playpos = reaper.GetPlayPosition()
+    if wasPaused then
+      select_parent_at(playpos)
+    else
+      local cur = reaper.GetCursorPosition()
+      if parent_at(cur) then select_parent_at(cur) else select_parent_at(playpos) end
+    end
+  end
+  lastPlayState = st
+end
+
 local function playstop_action()
   if (reaper.GetPlayState() & 1) == 0 then
+    select_parent_at(((reaper.GetPlayState() & 2) == 2) and reaper.GetPlayPosition() or reaper.GetCursorPosition())
     reaper.OnPlayButton()
   elseif reaper.GetSetRepeat(-1) == 1 then
     reaper.GetSetRepeat(0)
@@ -1522,6 +1562,7 @@ local function loop()
   extsync_tick()
   sync(false)
   if dirty then rebuild() end
+  playstart_tick()
   bridge_poll()
   bridge_publish()
 
