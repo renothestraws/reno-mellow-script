@@ -2,7 +2,7 @@
 -- Standalone action: bind it to a keyboard shortcut or MIDI in REAPER's Action list.
 --   playing + loop on  -> loop off, time selection moved to the parent (top-level) region under the play cursor
 --   playing + loop off -> same as Stop
---   not playing        -> play
+--   not playing        -> time-select the parent region where playback starts (if loop is off), then play
 
 -- Toolbar toggle state (lit / unlit icon). The command ID is also stored so that the REABACK
 -- window, while open, keeps this icon in sync with the transport.
@@ -50,8 +50,30 @@ local function contains(a, b)
   return false
 end
 
+-- Parent (top-level) region containing pos, or nil
+local function parent_at(regions, pos)
+  local best
+  for _, r in ipairs(regions) do
+    if pos >= r.pos and pos < r.rgnend then
+      local hasParent = false
+      for _, a in ipairs(regions) do
+        if contains(a, r) then hasParent = true; break end
+      end
+      if not hasParent and (not best or r.pos < best.pos) then best = r end
+    end
+  end
+  return best
+end
+
 local was_stopped = (reaper.GetPlayState() & 1) == 0
 if was_stopped then
+  -- time-select the song where playback starts (edit cursor, or pause position), unless a loop is on
+  if reaper.GetSetRepeat(-1) == 0 then
+    local paused = (reaper.GetPlayState() & 2) == 2
+    local start = paused and reaper.GetPlayPosition() or reaper.GetCursorPosition()
+    local song = parent_at(get_regions(), start)
+    if song then reaper.GetSet_LoopTimeRange(true, false, song.pos, song.rgnend, false) end
+  end
   reaper.OnPlayButton()
 elseif reaper.GetSetRepeat(-1) == 1 then
   reaper.GetSetRepeat(0)
