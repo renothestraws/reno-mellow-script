@@ -10,6 +10,7 @@ Chaque dossier à la racine (StemSplit/, REABACK/, ...) = une catégorie ReaPack
 Chaque .lua dont l'en-tête contient "-- @description" devient un paquet :
   -- @description, -- @version, -- @author, -- @about, -- @changelog (une ligne chacun)
   -- @provides suivi de lignes "--   chemin" (chemins relatifs au dossier de la catégorie) :
+       "--   [main=main,midi_editor] ."               = le script lui-même dans plusieurs listes d'actions
        "--   [main] Scripts/x.lua"                     = action supplémentaire
        "--   [midi_editor] MIDI/x.lua > MIDI/x.lua"     = action de l'éditeur MIDI (dans un sous-dossier)
        "--   [webinterface] www/page.html > page.html" = fichier d'un autre type (data, webinterface,
@@ -67,6 +68,7 @@ def lua_header(path):
                     m2 = re.match(r"\[([^\]]*)\]\s*(.*)", item)
                     if m2:
                         tags_ = [t.strip() for t in m2.group(1).split(",") if t.strip()]
+                        tags_ = [t[5:] if t.startswith("main=") else t for t in tags_]
                         item = m2.group(2)
                     if " > " in item:
                         path, target = [z.strip() for z in item.split(" > ", 1)]
@@ -121,8 +123,11 @@ def main():
             x.append('      <version name=%s author=%s time=%s>' % (quoteattr(t["version"]), quoteattr(t["author"]), quoteattr(now)))
             if "changelog" in t:
                 x.append('        <changelog><![CDATA[%s]]></changelog>' % t["changelog"])
+            # "[main=main,midi_editor] ." dans @provides = sections d'actions du fichier lui-même
+            own = next((secs for path, target, secs, kind in provides if path == "."), "") or "main"
+            provides = [pv for pv in provides if pv[0] != "."]
             if "metapackage" not in t:      # méta-paquet : seul ce qu'il fournit est installé
-                x.append('        <source main="main">%s</source>' % url(rel))
+                x.append('        <source main=%s>%s</source>' % (quoteattr(own), url(rel)))
             for path, target, secs, kind in provides:
                 if not os.path.isfile(os.path.join(root, cat, path)):
                     sys.exit("%s : fichier fourni introuvable : %s" % (fn, path))
