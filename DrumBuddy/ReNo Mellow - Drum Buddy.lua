@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - Drum Buddy
 -- @author ReNo Mellow
--- @version 1.6
+-- @version 1.7
 -- @about Fills de batterie par profils de batteurs : 24 chops par batteur (sticking par groupes), insertion à la grille de l'éditeur MIDI
--- @changelog Icône de barre d'outils ReNo_DrumBuddy (100 / 150 / 200 %), allumée quand la fenêtre est ouverte
+-- @changelog Kicks toujours joués à la vélocité Normal du profil + 10 (max 127), y compris le kick sous la cymbale de fin
 -- @provides
 --   [main=main,midi_editor] .
 --   [main] ReNo Mellow - Drum Buddy - Display.lua
@@ -13,7 +13,7 @@
 -- Requires ReaImGui (0.9 or later)
 
 local SCRIPT_NAME = "ReNo Mellow - Drum Buddy"
-local VERSION = "1.6"
+local VERSION = "1.7"
 local EXT = "ReNo_DrumBuddy"
 local NCHOPS = 24   -- chops (pads) per drummer
 
@@ -138,6 +138,7 @@ local PROFILE_DEFAULT = {
   hum_vel = 8, hum_time = 6, feel = 0, density = 40,
   crash = false, crash_piece = "crash1", rand_cym = false,
 }
+local KICK_BOOST = 10   -- kick velocity = profile Normal + 10
 local P_NUM = { "vacc", "vnorm", "vghost", "flam_ms", "drag_ms", "hum_vel", "hum_time", "feel", "density" }
 local P_BOOL = { "crash", "rand_cym" }
 local S = {}
@@ -1140,6 +1141,7 @@ local function insert_groups(list, name)
   local function add(key, t0, t1, vel)
     local pitch = map[key] or -1
     if pitch < 0 then missing[key] = true; return end
+    if key == "kick" or key == "kick2" then vel = S.vnorm + KICK_BOOST end   -- kicks: always Normal + 10
     notes[#notes + 1] = { p = pitch, t0 = t0, t1 = t1, v = math.max(1, math.min(127, math.floor(vel + 0.5))) }
   end
   local function hvel(v) return v * (1 + rnd() * S.hum_vel / 100) end
@@ -2039,7 +2041,9 @@ local function draw_profile()
 
   ImGui.SeparatorText(ctx, "Velocity")
   slider("##vacc", "vacc", 1, 127, "Accent %d", third); ImGui.SameLine(ctx)
-  slider("##vnorm", "vnorm", 1, 127, "Normal %d", third); ImGui.SameLine(ctx)
+  slider("##vnorm", "vnorm", 1, 127, "Normal %d", third)
+  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Kicks always play at Normal + 10") end
+  ImGui.SameLine(ctx)
   slider("##vghost", "vghost", 1, 127, "Ghost %d", third)
 
   ImGui.SeparatorText(ctx, "Grace notes")
