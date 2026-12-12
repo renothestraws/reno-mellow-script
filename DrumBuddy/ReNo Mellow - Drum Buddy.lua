@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - Drum Buddy
 -- @author ReNo Mellow
--- @version 1.4
--- @about Fills de batterie par profils de batteurs : 16 chops par batteur (sticking par groupes), insertion à la grille de l'éditeur MIDI
--- @changelog Drum Buddy est aussi dans la liste d'actions de l'éditeur MIDI (raccourci ou barre d'outils MIDI) ; relancer l'action, depuis l'une ou l'autre liste, ferme la fenêtre ; flams réécrits : note accentuée sur la grille puis note normale après l'écart « Flam ms » du profil
+-- @version 1.5
+-- @about Fills de batterie par profils de batteurs : 24 chops par batteur (sticking par groupes), insertion à la grille de l'éditeur MIDI
+-- @changelog 24 chops par batteur au lieu de 16 : pads 17 à 24 libres pour vos propres chops (fenêtre, Display et fichiers des batteurs)
 -- @provides
 --   [main=main,midi_editor] .
 --   [main] ReNo Mellow - Drum Buddy - Display.lua
@@ -10,8 +10,9 @@
 -- Requires ReaImGui (0.9 or later)
 
 local SCRIPT_NAME = "ReNo Mellow - Drum Buddy"
-local VERSION = "1.4"
+local VERSION = "1.5"
 local EXT = "ReNo_DrumBuddy"
+local NCHOPS = 24   -- chops (pads) per drummer
 
 -- Running the action again closes the window, from the Main or the MIDI Editor action list
 if not DRUMBUDDY_LIB then
@@ -317,7 +318,7 @@ local select_tab = nil      -- tab to show on the next frame
 local custom_buf = reaper.GetExtState(EXT, "custom")
 if custom_buf == "" then custom_buf = "3+3+2" end
 
--- current drummer: chops[1..16] = { name = , data = serialized groups } or nil
+-- current drummer: chops[1..NCHOPS] = { name = , data = serialized groups } or nil
 local drummer = { name = "", file = "", chops = {} }
 local drummers = {}         -- { name = , file = } found in the drummers folder
 local profile_dirty, dirty_time = false, 0
@@ -651,7 +652,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Drummers: one file per drummer in Data/ReNo_DrumBuddy/drummers
--- (name, drum map, how he plays, 16 chops). One drummer per project.
+-- (name, drum map, how he plays, 24 chops). One drummer per project.
 ---------------------------------------------------------------------------
 local DATA_DIR = reaper.GetResourcePath() .. "/Data/ReNo_DrumBuddy"
 local DRUM_DIR = DATA_DIR .. "/drummers"
@@ -704,7 +705,7 @@ local function save_drummer()
   for _, k in ipairs(P_NUM) do h:write(k, "=", tostring(S[k]), "\n") end
   for _, k in ipairs(P_BOOL) do h:write(k, "=", S[k] and "1" or "0", "\n") end
   h:write("crash_piece=", S.crash_piece, "\n")
-  for i = 1, 16 do
+  for i = 1, NCHOPS do
     local c = drummer.chops[i]
     if c then h:write("chop", i, "=", c.name, "\t", c.data, "\n") end
   end
@@ -734,7 +735,7 @@ local function load_drummer(file)
     elseif k and k:match("^chop%d+$") then
       local i = tonumber(k:sub(5))
       local nm, data = v:match("^([^\t]*)\t(.*)$")
-      if i and i >= 1 and i <= 16 and nm then drummer.chops[i] = { name = nm, data = data } end
+      if i and i >= 1 and i <= NCHOPS and nm then drummer.chops[i] = { name = nm, data = data } end
     elseif k and PROFILE_DEFAULT[k] ~= nil then
       if type(PROFILE_DEFAULT[k]) == "boolean" then S[k] = (v == "1") else S[k] = tonumber(v) or S[k] end
     end
@@ -944,7 +945,7 @@ local function create_factory(force)
 end
 
 ---------------------------------------------------------------------------
--- Export / import a drummer (one text file: name, drum map, profile, 16 chops)
+-- Export / import a drummer (one text file: name, drum map, profile, 24 chops)
 ---------------------------------------------------------------------------
 local EXPORT_DIR = DATA_DIR .. "/exports"
 
@@ -1012,7 +1013,7 @@ local function new_drummer(name, copy)
     drummer.chops = {}
   end
   local chops = {}
-  for i = 1, 16 do
+  for i = 1, NCHOPS do
     local c = drummer.chops[i]
     if c then chops[i] = { name = c.name, data = c.data } end
   end
@@ -1261,7 +1262,7 @@ local function random_insert()
 end
 
 ---------------------------------------------------------------------------
--- Chops (16 pads per drummer)
+-- Chops (NCHOPS pads per drummer)
 ---------------------------------------------------------------------------
 local function chop_groups(i)
   local c = drummer.chops[i]
@@ -1649,7 +1650,7 @@ local COL_PAD = 0x3B3560FF
 local COL_PAD_EMPTY = 0x26262CFF
 
 ---------------------------------------------------------------------------
--- Drummer tab: the drummer of the project and his 16 chops
+-- Drummer tab: the drummer of the project and his 24 chops
 ---------------------------------------------------------------------------
 local pad_idx, pad_name_buf, dr_name_buf, dr_copy = nil, "", "", false
 
@@ -1674,7 +1675,7 @@ local function draw_drummer()
   if ImGui.Button(ctx, "Delete") then open_del = true end
   ImGui.SameLine(ctx)
   if ImGui.Button(ctx, "Export") then pending = export_drummer end
-  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Save this drummer in a file (drum map, profile, 16 chops)") end
+  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Save this drummer in a file (drum map, profile, 24 chops)") end
   ImGui.SameLine(ctx)
   if ImGui.Button(ctx, "Import") then pending = import_drummer end
   if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Load a drummer from a file and use it in this project") end
@@ -1705,21 +1706,21 @@ local function draw_drummer()
     ImGui.EndPopup(ctx)
   end
   if ImGui.BeginPopup(ctx, "##drdel") then
-    ImGui.Text(ctx, "Delete " .. drummer.name .. " and his 16 chops?")
+    ImGui.Text(ctx, "Delete " .. drummer.name .. " and his 24 chops?")
     if ImGui.Button(ctx, "Delete") then delete_drummer(); ImGui.CloseCurrentPopup(ctx) end
     ImGui.SameLine(ctx)
     if ImGui.Button(ctx, "Cancel") then ImGui.CloseCurrentPopup(ctx) end
     ImGui.EndPopup(ctx)
   end
 
-  -- 16 pads
+  -- NCHOPS pads, 4 per row
   ImGui.SeparatorText(ctx, "Chops")
   local gap = 6
   local pw = math.floor((avail - 3 * gap) / 4)
   local ph = 48
   local open_save, open_menu = false, false
   local g = grid_qn()
-  for i = 1, 16 do
+  for i = 1, NCHOPS do
     if (i - 1) % 4 ~= 0 then ImGui.SameLine(ctx, 0, gap) end
     local c = drummer.chops[i]
     ImGui.PushStyleColor(ctx, ImGui.Col_Button, c and COL_PAD or COL_PAD_EMPTY)
@@ -1992,7 +1993,7 @@ local function draw_editor()
     local ch, v = ImGui.InputText(ctx, "##savename", save_name_buf)
     if ch then save_name_buf = v end
     ImGui.Text(ctx, "Pad of " .. drummer.name .. " (a used pad is replaced)")
-    for i = 1, 16 do
+    for i = 1, NCHOPS do
       if (i - 1) % 4 ~= 0 then ImGui.SameLine(ctx, 0, 4) end
       local c = drummer.chops[i]
       local short = c and c.name or "-"
@@ -2225,7 +2226,7 @@ build_groups()
 ---------------------------------------------------------------------------
 if DRUMBUDDY_LIB then
   return {
-    EXT = EXT, LENGTHS = LENGTHS, G = G,
+    EXT = EXT, LENGTHS = LENGTHS, G = G, NCHOPS = NCHOPS,
     sync = function() sync_drummer(); update_editor() end,
     drummer = function() return drummer end,
     insert_chop = insert_chop,
@@ -2284,7 +2285,7 @@ local function loop()
   poll_learn()
   if profile_dirty and now - dirty_time > 0.5 then save_drummer() end
 
-  ImGui.SetNextWindowSize(ctx, 500, 720, ImGui.Cond_FirstUseEver)
+  ImGui.SetNextWindowSize(ctx, 500, 820, ImGui.Cond_FirstUseEver)
   local wflags = wheel_hover_prev and ImGui.WindowFlags_NoScrollWithMouse or 0
   wheel_hover = false
   local visible, open = ImGui.Begin(ctx, "Drum Buddy " .. VERSION .. "###ReNoDrumBuddy", true, wflags)

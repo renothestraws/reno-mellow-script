@@ -1,6 +1,6 @@
 -- @noindex
 -- ReNo Mellow - Drum Buddy - Display
--- Floating bar: drummer of the project, his 16 chops (wheel, click = insert), Again, Vary, Random, open Drum Buddy.
+-- Floating bar: drummer of the project, his 24 chops (wheel, click = insert), Again, Vary, Random, open Drum Buddy.
 -- Needs "ReNo Mellow - Drum Buddy.lua" in the same folder. Run the action again to close the Display.
 
 local SCRIPT_NAME = "ReNo Mellow - Drum Buddy - Display"
@@ -113,7 +113,7 @@ local function after() local st, err = DB.get_status(); note(st, err) end
 local function filled()
   local t = {}
   local d = DB.drummer()
-  for i = 1, 16 do if d.chops[i] then t[#t + 1] = i end end
+  for i = 1, (DB.NCHOPS or 24) do if d.chops[i] then t[#t + 1] = i end end
   return t
 end
 
@@ -173,7 +173,7 @@ local function draw()
     local wheel = ImGui.GetMouseWheel(ctx)
     if wheel > 0 then step_pad(-1) elseif wheel < 0 then step_pad(1) end
     ImGui.SetTooltip(ctx, (c and (DB.chop_preview(c.data) .. "\n\n") or "")
-      .. "Click: insert at the edit cursor (grid " .. DB.grid_name() .. ")\nWheel: choose\nRight-click: the 16 pads")
+      .. "Click: insert at the edit cursor (grid " .. DB.grid_name() .. ")\nWheel: choose\nRight-click: the 24 pads")
   end
   if ImGui.IsItemClicked(ctx, ImGui.MouseButton_Right) then open_list = true end
   ImGui.SameLine(ctx, 0, 2)
@@ -208,7 +208,7 @@ local function draw()
 
   if ImGui.BeginPopup(ctx, "##padlist") then
     ImGui.TextDisabled(ctx, d.name .. ": click = insert")
-    for i = 1, 16 do
+    for i = 1, (DB.NCHOPS or 24) do
       if (i - 1) % 4 ~= 0 then ImGui.SameLine(ctx, 0, 4) end
       local ci = d.chops[i]
       local short = ci and ci.name or "-"
