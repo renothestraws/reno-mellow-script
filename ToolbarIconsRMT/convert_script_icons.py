@@ -7,7 +7,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Data", "toolbar_
 SRC = {"gridbuddy": "GridBuddy/Data/toolbar_icons/%sReNo_GridBuddy.png",
        "stripbuddy": "StripBuddy/Data/toolbar_icons/%sReNo_StripBuddy.png",
        "recordingbuddy": "RecordingBuddy/Data/toolbar_icons/%sReNo_RecordingBuddy.png",
-       "toolbuddy": "ToolBuddy/Data/toolbar_icons/%sReNo_ToolBuddy.png"}
+       "toolbuddy": "ToolBuddy/Data/toolbar_icons/%sReNo_ToolBuddy.png",
+       "drumbuddy": "DrumBuddy/Data/toolbar_icons/%sReNo_DrumBuddy.png"}
 OLD = [(40, 43, 49), (72, 76, 84), (47, 125, 79)]
 NEW = [(41, 42, 46), (52, 54, 59), (108, 217, 199)]
 EDGE = (8, 8, 10); LIT = np.array((5, 26, 23), float)
