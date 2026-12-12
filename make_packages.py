@@ -125,8 +125,10 @@ build("ReNo Mellow - Chord Buddy", "ReNo_Mellow_Chord_Buddy", header(main, "vers
 # --- Drum Buddy (fenêtre + Display) -------------------------------------------------
 d = os.path.join(ROOT, "DrumBuddy")
 main = os.path.join(d, "ReNo Mellow - Drum Buddy.lua")
+files = [f for f in walk(d, BASE + "/DrumBuddy") if "/DrumBuddy/Data/" not in f[1]]
+files += walk(os.path.join(d, "Data"), "Data")          # icône de barre d'outils
 build("ReNo Mellow - Drum Buddy", "ReNo_Mellow_Drum_Buddy", header(main, "version"),
-      header(main, "changelog"), walk(d, BASE + "/DrumBuddy"))
+      header(main, "changelog"), files)
 
 # --- Mousewheel Buddy (8 actions molette Main + 8 MIDI Editor, fenêtre de réglage) ---
 d = os.path.join(ROOT, "MousewheelBuddy")

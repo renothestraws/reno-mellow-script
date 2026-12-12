@@ -77,6 +77,7 @@ Durée pour un morceau de 4 min : 20 s à 1 min avec une carte NVIDIA ou un Mac 
 - Onglet **Profile** : vélocités accent / normal / ghost, flas et drags (ms), humanize, Rush / Laid back, densité (ghost notes et kicks de Random et Vary), fin de fill (kick + crash, china…), remplacement des notes, ouverture du Display au démarrage.
 - Onglet **Kit** : drum map du batteur, 29 éléments (6 toms, articulations de caisse claire, charley, ride, crashes, percussions, 2 grosses caisses) : **Detect from note names** (noms de notes chargés dans l'éditeur MIDI), **Load GM**, **Learn** (touche du clavier de l'éditeur MIDI, note sélectionnée ou pad d'un contrôleur).
 - **Display** : petite barre sans titre (cachée sans éditeur MIDI) : batteur, chop choisi à la molette (clic = insérer, clic droit = les 24 pads), Again, Vary, Random, Open. Taille du texte, opacité et ouverture au démarrage de REAPER réglables (clic droit sur Open, ou onglet Profile).
+- Icône de barre d'outils `ReNo_DrumBuddy` (100 / 150 / 200 %), à choisir dans *Customize toolbars* ; allumée quand la fenêtre est ouverte.
 - Relancer une action ferme sa fenêtre. Nécessite **ReaImGui**.
 
 **Manuel d'utilisation :** [français (PDF)](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/DrumBuddy/DrumBuddy_manuel_FR.pdf) · [English (PDF)](https://github.com/renothestraws/reno-mellow-manuals/raw/main/scripts/DrumBuddy/DrumBuddy_manual_EN.pdf)
@@ -338,9 +339,10 @@ de `RecordingBuddy/Data/toolbar_icons` dans `Data/toolbar_icons` de REAPER.
 **Chord Buddy** : copier le dossier `ChordBuddy` dans le dossier `Scripts` de REAPER, puis charger
 `ReNo Mellow - Chord Buddy.lua` et `ReNo Mellow - Chord Buddy - Display.lua` dans la liste d'actions.
 
-**Drum Buddy** : copier le dossier `DrumBuddy` dans le dossier `Scripts` de REAPER, puis charger
+**Drum Buddy** : copier le dossier `DrumBuddy` dans le dossier `Scripts` de REAPER (sans son sous-dossier `Data`), puis charger
 `ReNo Mellow - Drum Buddy.lua` et `ReNo Mellow - Drum Buddy - Display.lua` dans la liste d'actions
-(Drum Buddy s'ajoute lui-même à la liste de l'éditeur MIDI au premier lancement).
+(Drum Buddy s'ajoute lui-même à la liste de l'éditeur MIDI au premier lancement) ; copier le contenu
+de `DrumBuddy/Data/toolbar_icons` dans `Data/toolbar_icons` de REAPER.
 
 **Board Buddy** : copier le dossier `BoardBuddy` dans le dossier `Scripts` de REAPER (sans ses sous-dossiers `Data` et `reaper_www_root`), puis charger dans la liste d'actions `ReNo Mellow - Board Buddy.lua`, `ReNo Mellow - Board Buddy - Display.lua` et les actions Knob / Switch / AB voulues (sélection multiple possible) ; copier `BoardBuddy/reaper_www_root/BoardBuddy.html` dans `reaper_www_root` et le contenu de `BoardBuddy/Data/toolbar_icons` dans `Data/toolbar_icons`.
 

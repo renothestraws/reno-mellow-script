@@ -1,16 +1,19 @@
 -- @description ReNo Mellow - Drum Buddy
 -- @author ReNo Mellow
--- @version 1.5
+-- @version 1.6
 -- @about Fills de batterie par profils de batteurs : 24 chops par batteur (sticking par groupes), insertion à la grille de l'éditeur MIDI
--- @changelog 24 chops par batteur au lieu de 16 : pads 17 à 24 libres pour vos propres chops (fenêtre, Display et fichiers des batteurs)
+-- @changelog Icône de barre d'outils ReNo_DrumBuddy (100 / 150 / 200 %), allumée quand la fenêtre est ouverte
 -- @provides
 --   [main=main,midi_editor] .
 --   [main] ReNo Mellow - Drum Buddy - Display.lua
+--   [data] Data/toolbar_icons/ReNo_DrumBuddy.png > toolbar_icons/ReNo_DrumBuddy.png
+--   [data] Data/toolbar_icons/150/ReNo_DrumBuddy.png > toolbar_icons/150/ReNo_DrumBuddy.png
+--   [data] Data/toolbar_icons/200/ReNo_DrumBuddy.png > toolbar_icons/200/ReNo_DrumBuddy.png
 
 -- Requires ReaImGui (0.9 or later)
 
 local SCRIPT_NAME = "ReNo Mellow - Drum Buddy"
-local VERSION = "1.5"
+local VERSION = "1.6"
 local EXT = "ReNo_DrumBuddy"
 local NCHOPS = 24   -- chops (pads) per drummer
 
