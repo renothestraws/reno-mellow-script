@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons (158 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons (159 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.3
+-- @version 1.4
 -- @metapackage
--- @about Jeu de 158 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Ajout de l'icône mixer (View: Toggle mixer visible)
+-- @about Jeu de 159 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de l'icône Drum Buddy (toolbar_icons_reno_drumbuddy)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_reno_add.png > toolbar_icons/toolbar_icons_reno_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_auto_crossfade.png > toolbar_icons/toolbar_icons_reno_auto_crossfade.png
@@ -455,6 +455,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_reno_track_group_manager.png > toolbar_icons/toolbar_icons_reno_track_group_manager.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_media_explorer.png > toolbar_icons/toolbar_icons_reno_media_explorer.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_mixer.png > toolbar_icons/toolbar_icons_reno_mixer.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_drumbuddy.png > toolbar_icons/toolbar_icons_reno_drumbuddy.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_dynamic_split.png > toolbar_icons/150/toolbar_icons_reno_dynamic_split.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_fx_browser.png > toolbar_icons/150/toolbar_icons_reno_fx_browser.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_resources_track_templates.png > toolbar_icons/150/toolbar_icons_reno_resources_track_templates.png
@@ -467,6 +468,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_track_group_manager.png > toolbar_icons/150/toolbar_icons_reno_track_group_manager.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_media_explorer.png > toolbar_icons/150/toolbar_icons_reno_media_explorer.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_mixer.png > toolbar_icons/150/toolbar_icons_reno_mixer.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_drumbuddy.png > toolbar_icons/150/toolbar_icons_reno_drumbuddy.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_dynamic_split.png > toolbar_icons/200/toolbar_icons_reno_dynamic_split.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_fx_browser.png > toolbar_icons/200/toolbar_icons_reno_fx_browser.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_resources_track_templates.png > toolbar_icons/200/toolbar_icons_reno_resources_track_templates.png
@@ -479,6 +481,7 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_track_group_manager.png > toolbar_icons/200/toolbar_icons_reno_track_group_manager.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_media_explorer.png > toolbar_icons/200/toolbar_icons_reno_media_explorer.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_mixer.png > toolbar_icons/200/toolbar_icons_reno_mixer.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_drumbuddy.png > toolbar_icons/200/toolbar_icons_reno_drumbuddy.png
 
 -- Méta-paquet : ce fichier n'est pas installé, il décrit seulement le jeu d'icônes.
 -- Les icônes se choisissent dans REAPER : clic droit sur une barre d'outils > Customize toolbar > Icon.

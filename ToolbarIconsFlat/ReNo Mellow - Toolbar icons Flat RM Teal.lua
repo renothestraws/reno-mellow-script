@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons Flat RM Teal (158 icônes plates)
+-- @description ReNo Mellow - Toolbar icons Flat RM Teal (159 icônes plates)
 -- @author ReNo Mellow
--- @version 1.3
+-- @version 1.4
 -- @metapackage
--- @about Jeu de 158 icônes de barre d'outils plates assorti au thème Default 7.0 RM Teal : dessin seul gris clair au repos, plus clair au survol, tuile vert RM #6CD9C7 avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmt_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
--- @changelog Ajout de l'icône mixer (View: Toggle mixer visible)
+-- @about Jeu de 159 icônes de barre d'outils plates assorti au thème Default 7.0 RM Teal : dessin seul gris clair au repos, plus clair au survol, tuile vert RM #6CD9C7 avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmt_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
+-- @changelog Ajout de l'icône Drum Buddy (toolbar_icons_rmt_flat_drumbuddy)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_add.png > toolbar_icons/toolbar_icons_rmt_flat_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_auto_crossfade.png > toolbar_icons/toolbar_icons_rmt_flat_auto_crossfade.png
@@ -455,6 +455,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_track_group_manager.png > toolbar_icons/toolbar_icons_rmt_flat_track_group_manager.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_media_explorer.png > toolbar_icons/toolbar_icons_rmt_flat_media_explorer.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_mixer.png > toolbar_icons/toolbar_icons_rmt_flat_mixer.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_drumbuddy.png > toolbar_icons/toolbar_icons_rmt_flat_drumbuddy.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/150/toolbar_icons_rmt_flat_dynamic_split.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_fx_browser.png > toolbar_icons/150/toolbar_icons_rmt_flat_fx_browser.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_resources_track_templates.png > toolbar_icons/150/toolbar_icons_rmt_flat_resources_track_templates.png
@@ -467,6 +468,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_track_group_manager.png > toolbar_icons/150/toolbar_icons_rmt_flat_track_group_manager.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_media_explorer.png > toolbar_icons/150/toolbar_icons_rmt_flat_media_explorer.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_mixer.png > toolbar_icons/150/toolbar_icons_rmt_flat_mixer.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_drumbuddy.png > toolbar_icons/150/toolbar_icons_rmt_flat_drumbuddy.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/200/toolbar_icons_rmt_flat_dynamic_split.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_fx_browser.png > toolbar_icons/200/toolbar_icons_rmt_flat_fx_browser.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_resources_track_templates.png > toolbar_icons/200/toolbar_icons_rmt_flat_resources_track_templates.png
@@ -479,5 +481,6 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_track_group_manager.png > toolbar_icons/200/toolbar_icons_rmt_flat_track_group_manager.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_media_explorer.png > toolbar_icons/200/toolbar_icons_rmt_flat_media_explorer.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_mixer.png > toolbar_icons/200/toolbar_icons_rmt_flat_mixer.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_drumbuddy.png > toolbar_icons/200/toolbar_icons_rmt_flat_drumbuddy.png
 
 -- Méta-paquet : ce fichier n'est pas installé, il décrit seulement le jeu d'icônes.

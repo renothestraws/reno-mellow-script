@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons RM Teal (162 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons RM Teal (163 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.3
+-- @version 1.4
 -- @metapackage
--- @about Jeu de 162 icônes de barre d'outils assorti au thème Default 7.0 RM Teal : tuiles plates à 3 états (repos et survol gris RM, allumé vert RM #6CD9C7 avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording et Tool Buddy. Fichiers toolbar_icons_rmt_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Ajout de l'icône mixer (View: Toggle mixer visible)
+-- @about Jeu de 163 icônes de barre d'outils assorti au thème Default 7.0 RM Teal : tuiles plates à 3 états (repos et survol gris RM, allumé vert RM #6CD9C7 avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording, Tool et Drum Buddy. Fichiers toolbar_icons_rmt_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de l'icône Drum Buddy (toolbar_icons_rmt_drumbuddy)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_add.png > toolbar_icons/toolbar_icons_rmt_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_auto_crossfade.png > toolbar_icons/toolbar_icons_rmt_auto_crossfade.png
@@ -467,6 +467,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_track_group_manager.png > toolbar_icons/toolbar_icons_rmt_track_group_manager.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_media_explorer.png > toolbar_icons/toolbar_icons_rmt_media_explorer.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_mixer.png > toolbar_icons/toolbar_icons_rmt_mixer.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_drumbuddy.png > toolbar_icons/toolbar_icons_rmt_drumbuddy.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_dynamic_split.png > toolbar_icons/150/toolbar_icons_rmt_dynamic_split.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_fx_browser.png > toolbar_icons/150/toolbar_icons_rmt_fx_browser.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_resources_track_templates.png > toolbar_icons/150/toolbar_icons_rmt_resources_track_templates.png
@@ -479,6 +480,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_track_group_manager.png > toolbar_icons/150/toolbar_icons_rmt_track_group_manager.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_media_explorer.png > toolbar_icons/150/toolbar_icons_rmt_media_explorer.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_mixer.png > toolbar_icons/150/toolbar_icons_rmt_mixer.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_drumbuddy.png > toolbar_icons/150/toolbar_icons_rmt_drumbuddy.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_dynamic_split.png > toolbar_icons/200/toolbar_icons_rmt_dynamic_split.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_fx_browser.png > toolbar_icons/200/toolbar_icons_rmt_fx_browser.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_resources_track_templates.png > toolbar_icons/200/toolbar_icons_rmt_resources_track_templates.png
@@ -491,3 +493,4 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_track_group_manager.png > toolbar_icons/200/toolbar_icons_rmt_track_group_manager.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_media_explorer.png > toolbar_icons/200/toolbar_icons_rmt_media_explorer.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_mixer.png > toolbar_icons/200/toolbar_icons_rmt_mixer.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_drumbuddy.png > toolbar_icons/200/toolbar_icons_rmt_drumbuddy.png

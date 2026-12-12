@@ -201,6 +201,21 @@ def rec_buddy(d):
     d.poly([(6, 6), (6, 19), (16, 12.5)], "g")
     d.circ(20.5, 12.5, 4.5, "r")
     d.rect(5, 22, 11, 25, "b", rad=0.5); d.rect(12, 22, 18, 25, "g", rad=0.5); d.rect(19, 22, 25, 25, "r", rad=0.5)
+def drumbuddy(d):
+    # Drum Buddy : caisse claire, baguettes croisées, rangée de pads (chops)
+    def ell(cx, cy, rx, ry, a0, a1, col, wd):
+        n = 48
+        d.line([(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+                 cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)], col, wd)
+    d.line([(7.5, 4.5), (18.5, 13)], "o", 1.7); d.circ(7.5, 4.5, 1.3, "o")
+    d.line([(22.5, 4.5), (11.5, 13)], "o", 1.7); d.circ(22.5, 4.5, 1.3, "o")
+    d.line([(7, 14.5), (7, 19.5)], "b", 1.5); d.line([(23, 14.5), (23, 19.5)], "b", 1.5)
+    ell(15, 19.5, 8, 2.6, 0, 180, "b", 1.5)
+    for x in (11, 15, 19):
+        d.line([(x, 17.4), (x, 21.2 if x != 15 else 21.7)], "d", 1.1)
+    ell(15, 14.5, 8, 2.6, 0, 360, "w", 1.5)
+    for x, c in ((8.8, "b"), (12.9, "g"), (17.1, "g"), (21.2, "r")):
+        d.rect(x - 1.6, 24.4, x + 1.6, 26.6, c, rad=0.6)
 def toggle_right_docker(d):
     d.rect(4, 7, 26, 23, "w", fill=False, wd=1.4, rad=1.5)
     d.rect(18, 8, 25, 22, "b", rad=0.6)
@@ -1036,6 +1051,7 @@ ICONS = [
     ("track_group_manager", track_group_manager, "View: Show track group manager window"),
     ("media_explorer", media_explorer, "View: Toggle media explorer window"),
     ("mixer", mixer, "View: Toggle mixer visible"),
+    ("drumbuddy", drumbuddy, "ReNo Mellow - Drum Buddy"),
 ]
 WIDE = {"render_project": 3}
 
