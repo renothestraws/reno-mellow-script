@@ -1,16 +1,27 @@
 -- @description ReNo Mellow - Drum Buddy
 -- @author ReNo Mellow
--- @version 1.3
+-- @version 1.4
 -- @about Fills de batterie par profils de batteurs : 16 chops par batteur (sticking par groupes), insertion à la grille de l'éditeur MIDI
--- @changelog « Kick + crash » après le fill désactivé par défaut chez Charlie, Mike et Buddie (et les nouveaux batteurs) : Again et Vary ne sont plus perturbés
+-- @changelog Drum Buddy est aussi dans la liste d'actions de l'éditeur MIDI (raccourci ou barre d'outils MIDI) ; relancer l'action, depuis l'une ou l'autre liste, ferme la fenêtre ; flams réécrits : note accentuée sur la grille puis note normale après l'écart « Flam ms » du profil
 -- @provides
+--   [main=main,midi_editor] .
 --   [main] ReNo Mellow - Drum Buddy - Display.lua
 
 -- Requires ReaImGui (0.9 or later)
 
 local SCRIPT_NAME = "ReNo Mellow - Drum Buddy"
-local VERSION = "1.3"
+local VERSION = "1.4"
 local EXT = "ReNo_DrumBuddy"
+
+-- Running the action again closes the window, from the Main or the MIDI Editor action list
+if not DRUMBUDDY_LIB then
+  if reaper.set_action_options then reaper.set_action_options(1) end
+  local alive = tonumber(reaper.GetExtState(EXT, "main_alive")) or 0
+  if reaper.time_precise() - alive < 1 then
+    reaper.SetExtState(EXT, "main_close", "1", false)
+    return
+  end
+end
 
 if not reaper.ImGui_GetBuiltinPath then
   reaper.MB("Drum Buddy needs the ReaImGui extension.\n\nInstall it with ReaPack:\nExtensions > ReaPack > Browse packages > ReaImGui\nthen restart REAPER.", SCRIPT_NAME, 0)
@@ -1130,6 +1141,7 @@ local function insert_groups(list, name)
   local function hvel(v) return v * (1 + rnd() * S.hum_vel / 100) end
 
   local first_t = cursor
+  local flam_end = 0
   for i = 1, n do
     local st = strokes[i]
     local key = st.piece
@@ -1143,12 +1155,16 @@ local function insert_groups(list, name)
       if st.h ~= "K" and not st.g then
         v = (st.dyn == "acc") and S.vacc or (st.dyn == "ghost") and S.vghost or S.vnorm
       end
-      add(key, t0, t1, hvel(v))
       if st.g == "f" then
+        -- flam: accented note on the grid, then a normal note "Flam ms" later (profile)
         local d = S.flam_ms / 1000
-        add(key, t0 - d, t0, hvel(S.vghost))
-        first_t = math.min(first_t, t0 - d)
-      elseif st.g == "d" then
+        add(key, t0, t0 + d, hvel(S.vacc))
+        add(key, t0 + d, math.max(t1, t0 + 2 * d), hvel(S.vnorm))
+        flam_end = math.max(flam_end, t0 + 2 * d)
+      else
+        add(key, t0, t1, hvel(v))
+      end
+      if st.g == "d" then
         local d = S.drag_ms / 1000
         add(key, t0 - 2 * d, t0 - d, hvel(S.vghost))
         add(key, t0 - d, t0, hvel(S.vghost))
@@ -1157,12 +1173,12 @@ local function insert_groups(list, name)
     end
   end
   local end_t = reaper.TimeMap2_QNToTime(0, end_qn)
-  local last_t = end_t
+  local last_t = math.max(end_t, flam_end)
   if S.crash then
     local c1 = reaper.TimeMap2_QNToTime(0, end_qn + step_qn)
     add(S.crash_piece, end_t, c1, S.vacc)
     add("kick", end_t, c1, S.vacc)
-    last_t = c1
+    last_t = math.max(last_t, c1)
   end
   if #notes == 0 then set_status("No note to insert: the pieces are not in the drum map (Kit).", true); return end
   if first_t < 0 then first_t = 0 end
@@ -2224,20 +2240,34 @@ end
 ---------------------------------------------------------------------------
 -- Main loop
 ---------------------------------------------------------------------------
-local _, _, sec, cmd = reaper.get_action_context()
+local _, this_file, sec, cmd = reaper.get_action_context()
 -- the Display can open / close this window
 reaper.SetExtState(EXT, "main_cmd", reaper.ReverseNamedCommandLookup(cmd) or "", true)
 reaper.SetExtState(EXT, "main_sec", tostring(sec), true)
 reaper.SetExtState(EXT, "main_close", "", false)
-reaper.SetToggleCommandState(sec, cmd, 1)
-reaper.RefreshToolbar2(sec, cmd)
+
+-- The same script is in two action lists: Main (0) and MIDI Editor (32060).
+-- Add the missing one (a .ReaperPkg registers Main only) and light both toolbar buttons.
+local toggles = { [sec] = cmd }
+for _, s in ipairs({ 0, 32060 }) do
+  if not toggles[s] then
+    local c = reaper.AddRemoveReaScript(true, s, this_file, true)
+    if c and c > 0 then toggles[s] = c end
+  end
+end
+local function set_toggles(state)
+  for s, c in pairs(toggles) do
+    reaper.SetToggleCommandState(s, c, state)
+    reaper.RefreshToolbar2(s, c)
+  end
+end
+set_toggles(1)
 reaper.atexit(function()
   reaper.SetExtState(EXT, "main_alive", "", false)
   if profile_dirty then save_drummer() end
   save_global()
   reaper.SetExtState(EXT, "custom", custom_buf, true)
-  reaper.SetToggleCommandState(sec, cmd, 0)
-  reaper.RefreshToolbar2(sec, cmd)
+  set_toggles(0)
 end)
 
 ctx = ImGui.CreateContext(SCRIPT_NAME)
