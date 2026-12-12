@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - Drum Buddy
 -- @author ReNo Mellow
--- @version 1.7
+-- @version 1.7.1
 -- @about Fills de batterie par profils de batteurs : 24 chops par batteur (sticking par groupes), insertion à la grille de l'éditeur MIDI
--- @changelog Kicks toujours joués à la vélocité Normal du profil + 10 (max 127), y compris le kick sous la cymbale de fin
+-- @changelog Corrige l'erreur au lancement « too many local variables (limit is 200) »
 -- @provides
 --   [main=main,midi_editor] .
 --   [main] ReNo Mellow - Drum Buddy - Display.lua
@@ -13,7 +13,7 @@
 -- Requires ReaImGui (0.9 or later)
 
 local SCRIPT_NAME = "ReNo Mellow - Drum Buddy"
-local VERSION = "1.7"
+local VERSION = "1.7.1"
 local EXT = "ReNo_DrumBuddy"
 local NCHOPS = 24   -- chops (pads) per drummer
 
@@ -2248,64 +2248,68 @@ end
 ---------------------------------------------------------------------------
 -- Main loop
 ---------------------------------------------------------------------------
-local _, this_file, sec, cmd = reaper.get_action_context()
--- the Display can open / close this window
-reaper.SetExtState(EXT, "main_cmd", reaper.ReverseNamedCommandLookup(cmd) or "", true)
-reaper.SetExtState(EXT, "main_sec", tostring(sec), true)
-reaper.SetExtState(EXT, "main_close", "", false)
+-- (inside a function: the main chunk is at Lua's 200 local variables limit)
+local function run_main()
+  local _, this_file, sec, cmd = reaper.get_action_context()
+  -- the Display can open / close this window
+  reaper.SetExtState(EXT, "main_cmd", reaper.ReverseNamedCommandLookup(cmd) or "", true)
+  reaper.SetExtState(EXT, "main_sec", tostring(sec), true)
+  reaper.SetExtState(EXT, "main_close", "", false)
 
--- The same script is in two action lists: Main (0) and MIDI Editor (32060).
--- Add the missing one (a .ReaperPkg registers Main only) and light both toolbar buttons.
-local toggles = { [sec] = cmd }
-for _, s in ipairs({ 0, 32060 }) do
-  if not toggles[s] then
-    local c = reaper.AddRemoveReaScript(true, s, this_file, true)
-    if c and c > 0 then toggles[s] = c end
+  -- The same script is in two action lists: Main (0) and MIDI Editor (32060).
+  -- Add the missing one (a .ReaperPkg registers Main only) and light both toolbar buttons.
+  local toggles = { [sec] = cmd }
+  for _, s in ipairs({ 0, 32060 }) do
+    if not toggles[s] then
+      local c = reaper.AddRemoveReaScript(true, s, this_file, true)
+      if c and c > 0 then toggles[s] = c end
+    end
   end
+  local function set_toggles(state)
+    for s, c in pairs(toggles) do
+      reaper.SetToggleCommandState(s, c, state)
+      reaper.RefreshToolbar2(s, c)
+    end
+  end
+  set_toggles(1)
+  reaper.atexit(function()
+    reaper.SetExtState(EXT, "main_alive", "", false)
+    if profile_dirty then save_drummer() end
+    save_global()
+    reaper.SetExtState(EXT, "custom", custom_buf, true)
+    set_toggles(0)
+  end)
+
+  ctx = ImGui.CreateContext(SCRIPT_NAME)
+
+  local function loop()
+    local now = reaper.time_precise()
+    reaper.SetExtState(EXT, "main_alive", tostring(now), false)
+    if reaper.GetExtState(EXT, "main_close") == "1" then
+      reaper.SetExtState(EXT, "main_close", "", false)
+      return
+    end
+    sync_drummer()
+    update_editor()
+    poll_learn()
+    if profile_dirty and now - dirty_time > 0.5 then save_drummer() end
+
+    ImGui.SetNextWindowSize(ctx, 500, 820, ImGui.Cond_FirstUseEver)
+    local wflags = wheel_hover_prev and ImGui.WindowFlags_NoScrollWithMouse or 0
+    wheel_hover = false
+    local visible, open = ImGui.Begin(ctx, "Drum Buddy " .. VERSION .. "###ReNoDrumBuddy", true, wflags)
+    if visible then
+      draw()
+      ImGui.End(ctx)
+    end
+    wheel_hover_prev = wheel_hover
+    if pending then
+      local f = pending; pending = nil
+      f()
+    end
+    if open then reaper.defer(loop) else reaper.SetExtState(EXT, "main_alive", "", false) end
+  end
+
+  reaper.defer(loop)
 end
-local function set_toggles(state)
-  for s, c in pairs(toggles) do
-    reaper.SetToggleCommandState(s, c, state)
-    reaper.RefreshToolbar2(s, c)
-  end
-end
-set_toggles(1)
-reaper.atexit(function()
-  reaper.SetExtState(EXT, "main_alive", "", false)
-  if profile_dirty then save_drummer() end
-  save_global()
-  reaper.SetExtState(EXT, "custom", custom_buf, true)
-  set_toggles(0)
-end)
-
-ctx = ImGui.CreateContext(SCRIPT_NAME)
-
-local function loop()
-  local now = reaper.time_precise()
-  reaper.SetExtState(EXT, "main_alive", tostring(now), false)
-  if reaper.GetExtState(EXT, "main_close") == "1" then
-    reaper.SetExtState(EXT, "main_close", "", false)
-    return
-  end
-  sync_drummer()
-  update_editor()
-  poll_learn()
-  if profile_dirty and now - dirty_time > 0.5 then save_drummer() end
-
-  ImGui.SetNextWindowSize(ctx, 500, 820, ImGui.Cond_FirstUseEver)
-  local wflags = wheel_hover_prev and ImGui.WindowFlags_NoScrollWithMouse or 0
-  wheel_hover = false
-  local visible, open = ImGui.Begin(ctx, "Drum Buddy " .. VERSION .. "###ReNoDrumBuddy", true, wflags)
-  if visible then
-    draw()
-    ImGui.End(ctx)
-  end
-  wheel_hover_prev = wheel_hover
-  if pending then
-    local f = pending; pending = nil
-    f()
-  end
-  if open then reaper.defer(loop) else reaper.SetExtState(EXT, "main_alive", "", false) end
-end
-
-reaper.defer(loop)
+run_main()
