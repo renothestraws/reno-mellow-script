@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons Flat RM Teal (147 icônes plates)
+-- @description ReNo Mellow - Toolbar icons Flat RM Teal (157 icônes plates)
 -- @author ReNo Mellow
--- @version 1.1
+-- @version 1.2
 -- @metapackage
--- @about Jeu de 147 icônes de barre d'outils plates assorti au thème Default 7.0 RM Teal : dessin seul gris clair au repos, plus clair au survol, tuile vert RM #6CD9C7 avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmt_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
--- @changelog Ajout de 4 icônes : phase_align (Phase Align), correct_clicks (Correct Pop and clicks), crossfade_editor (Crossfade editor), dynamic_split (Dynamic split)
+-- @about Jeu de 157 icônes de barre d'outils plates assorti au thème Default 7.0 RM Teal : dessin seul gris clair au repos, plus clair au survol, tuile vert RM #6CD9C7 avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmt_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
+-- @changelog Ajout de 10 icônes de fenêtres : fx_browser (FX browser), resources_track_templates (SWS Resources, track templates), project_bay (Project bay), region_marker_manager (Region/marker manager), envelope_manager (Envelope manager), track_manager (Track manager), performance_meter (Performance meter), routing_matrix (Routing matrix), track_group_manager (Track group manager), media_explorer (Media explorer)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_add.png > toolbar_icons/toolbar_icons_rmt_flat_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_auto_crossfade.png > toolbar_icons/toolbar_icons_rmt_flat_auto_crossfade.png
@@ -444,7 +444,37 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_correct_clicks.png > toolbar_icons/200/toolbar_icons_rmt_flat_correct_clicks.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_crossfade_editor.png > toolbar_icons/200/toolbar_icons_rmt_flat_crossfade_editor.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/toolbar_icons_rmt_flat_dynamic_split.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_fx_browser.png > toolbar_icons/toolbar_icons_rmt_flat_fx_browser.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_resources_track_templates.png > toolbar_icons/toolbar_icons_rmt_flat_resources_track_templates.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_project_bay.png > toolbar_icons/toolbar_icons_rmt_flat_project_bay.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_region_marker_manager.png > toolbar_icons/toolbar_icons_rmt_flat_region_marker_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_envelope_manager.png > toolbar_icons/toolbar_icons_rmt_flat_envelope_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_track_manager.png > toolbar_icons/toolbar_icons_rmt_flat_track_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_performance_meter.png > toolbar_icons/toolbar_icons_rmt_flat_performance_meter.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_routing_matrix.png > toolbar_icons/toolbar_icons_rmt_flat_routing_matrix.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_track_group_manager.png > toolbar_icons/toolbar_icons_rmt_flat_track_group_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_flat_media_explorer.png > toolbar_icons/toolbar_icons_rmt_flat_media_explorer.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/150/toolbar_icons_rmt_flat_dynamic_split.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_fx_browser.png > toolbar_icons/150/toolbar_icons_rmt_flat_fx_browser.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_resources_track_templates.png > toolbar_icons/150/toolbar_icons_rmt_flat_resources_track_templates.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_project_bay.png > toolbar_icons/150/toolbar_icons_rmt_flat_project_bay.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_region_marker_manager.png > toolbar_icons/150/toolbar_icons_rmt_flat_region_marker_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_envelope_manager.png > toolbar_icons/150/toolbar_icons_rmt_flat_envelope_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_track_manager.png > toolbar_icons/150/toolbar_icons_rmt_flat_track_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_performance_meter.png > toolbar_icons/150/toolbar_icons_rmt_flat_performance_meter.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_routing_matrix.png > toolbar_icons/150/toolbar_icons_rmt_flat_routing_matrix.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_track_group_manager.png > toolbar_icons/150/toolbar_icons_rmt_flat_track_group_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_flat_media_explorer.png > toolbar_icons/150/toolbar_icons_rmt_flat_media_explorer.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_dynamic_split.png > toolbar_icons/200/toolbar_icons_rmt_flat_dynamic_split.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_fx_browser.png > toolbar_icons/200/toolbar_icons_rmt_flat_fx_browser.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_resources_track_templates.png > toolbar_icons/200/toolbar_icons_rmt_flat_resources_track_templates.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_project_bay.png > toolbar_icons/200/toolbar_icons_rmt_flat_project_bay.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_region_marker_manager.png > toolbar_icons/200/toolbar_icons_rmt_flat_region_marker_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_envelope_manager.png > toolbar_icons/200/toolbar_icons_rmt_flat_envelope_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_track_manager.png > toolbar_icons/200/toolbar_icons_rmt_flat_track_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_performance_meter.png > toolbar_icons/200/toolbar_icons_rmt_flat_performance_meter.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_routing_matrix.png > toolbar_icons/200/toolbar_icons_rmt_flat_routing_matrix.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_track_group_manager.png > toolbar_icons/200/toolbar_icons_rmt_flat_track_group_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_flat_media_explorer.png > toolbar_icons/200/toolbar_icons_rmt_flat_media_explorer.png
 
 -- Méta-paquet : ce fichier n'est pas installé, il décrit seulement le jeu d'icônes.

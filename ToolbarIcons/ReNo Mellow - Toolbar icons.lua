@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons (147 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons (157 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.1
+-- @version 1.2
 -- @metapackage
--- @about Jeu de 147 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Ajout de 4 icônes : phase_align (Phase Align), correct_clicks (Correct Pop and clicks), crossfade_editor (Crossfade editor), dynamic_split (Dynamic split)
+-- @about Jeu de 157 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de 10 icônes de fenêtres : fx_browser (FX browser), resources_track_templates (SWS Resources, track templates), project_bay (Project bay), region_marker_manager (Region/marker manager), envelope_manager (Envelope manager), track_manager (Track manager), performance_meter (Performance meter), routing_matrix (Routing matrix), track_group_manager (Track group manager), media_explorer (Media explorer)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_reno_add.png > toolbar_icons/toolbar_icons_reno_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_auto_crossfade.png > toolbar_icons/toolbar_icons_reno_auto_crossfade.png
@@ -444,8 +444,38 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_correct_clicks.png > toolbar_icons/200/toolbar_icons_reno_correct_clicks.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_crossfade_editor.png > toolbar_icons/200/toolbar_icons_reno_crossfade_editor.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_dynamic_split.png > toolbar_icons/toolbar_icons_reno_dynamic_split.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_fx_browser.png > toolbar_icons/toolbar_icons_reno_fx_browser.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_resources_track_templates.png > toolbar_icons/toolbar_icons_reno_resources_track_templates.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_project_bay.png > toolbar_icons/toolbar_icons_reno_project_bay.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_region_marker_manager.png > toolbar_icons/toolbar_icons_reno_region_marker_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_envelope_manager.png > toolbar_icons/toolbar_icons_reno_envelope_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_track_manager.png > toolbar_icons/toolbar_icons_reno_track_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_performance_meter.png > toolbar_icons/toolbar_icons_reno_performance_meter.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_routing_matrix.png > toolbar_icons/toolbar_icons_reno_routing_matrix.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_track_group_manager.png > toolbar_icons/toolbar_icons_reno_track_group_manager.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_media_explorer.png > toolbar_icons/toolbar_icons_reno_media_explorer.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_dynamic_split.png > toolbar_icons/150/toolbar_icons_reno_dynamic_split.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_fx_browser.png > toolbar_icons/150/toolbar_icons_reno_fx_browser.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_resources_track_templates.png > toolbar_icons/150/toolbar_icons_reno_resources_track_templates.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_project_bay.png > toolbar_icons/150/toolbar_icons_reno_project_bay.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_region_marker_manager.png > toolbar_icons/150/toolbar_icons_reno_region_marker_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_envelope_manager.png > toolbar_icons/150/toolbar_icons_reno_envelope_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_track_manager.png > toolbar_icons/150/toolbar_icons_reno_track_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_performance_meter.png > toolbar_icons/150/toolbar_icons_reno_performance_meter.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_routing_matrix.png > toolbar_icons/150/toolbar_icons_reno_routing_matrix.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_track_group_manager.png > toolbar_icons/150/toolbar_icons_reno_track_group_manager.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_media_explorer.png > toolbar_icons/150/toolbar_icons_reno_media_explorer.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_dynamic_split.png > toolbar_icons/200/toolbar_icons_reno_dynamic_split.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_fx_browser.png > toolbar_icons/200/toolbar_icons_reno_fx_browser.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_resources_track_templates.png > toolbar_icons/200/toolbar_icons_reno_resources_track_templates.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_project_bay.png > toolbar_icons/200/toolbar_icons_reno_project_bay.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_region_marker_manager.png > toolbar_icons/200/toolbar_icons_reno_region_marker_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_envelope_manager.png > toolbar_icons/200/toolbar_icons_reno_envelope_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_track_manager.png > toolbar_icons/200/toolbar_icons_reno_track_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_performance_meter.png > toolbar_icons/200/toolbar_icons_reno_performance_meter.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_routing_matrix.png > toolbar_icons/200/toolbar_icons_reno_routing_matrix.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_track_group_manager.png > toolbar_icons/200/toolbar_icons_reno_track_group_manager.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_media_explorer.png > toolbar_icons/200/toolbar_icons_reno_media_explorer.png
 
 -- Méta-paquet : ce fichier n'est pas installé, il décrit seulement le jeu d'icônes.
 -- Les icônes se choisissent dans REAPER : clic droit sur une barre d'outils > Customize toolbar > Icon.

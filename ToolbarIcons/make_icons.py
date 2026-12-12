@@ -753,6 +753,120 @@ def dynamic_split(d):
         d.line([(x, 3.5), (x, 26.5)], "r", 1.3)
 
 
+def _list_badge(d, x=21.5, y=21.5):
+    # pastille « gestionnaire » : petite liste sur halo
+    d.circ(x, y, 7.2, "bgk"); d.rect(x - 5.6, y - 5.6, x + 5.6, y + 5.6, "y", rad=1.4)
+    for i in range(3):
+        yy = y - 2.9 + i * 2.9
+        d.circ(x - 3.1, yy, 0.8, "bgk"); d.line([(x - 1.3, yy), (x + 3.4, yy)], "bgk", 1.1)
+
+
+def fx_browser(d):
+    # fenêtre de navigateur FX : liste de plug-ins, loupe
+    d.rect(3.5, 4.5, 23, 25.5, "d", fill=False, wd=1.2, rad=1.2)
+    d.rect(5.5, 7, 13, 11, "p", rad=0.6); d.text(9.25, 9.1, "FX", "bgk", 3.6, "mm")
+    for i, w in enumerate((16, 13, 15)):
+        y = 13.5 + i * 3.6
+        d.rect(5.5, y, 5.5 + w * 0.7, y + 2, "w" if i != 1 else "d", rad=0.5)
+    d.circ(20, 19.5, 6.6, "bgk")
+    d.circ(19.5, 19, 4.2, "w", fill=False, wd=1.9); d.line([(22.6, 22.1), (26.3, 25.8)], "w", 2.6)
+
+
+def resources_track_templates(d):
+    # pile de modèles de pistes (fenêtre Resources, onglet track templates)
+    d.rect(10, 3.5, 26.5, 21, "d", fill=False, wd=1.1, rad=1.2)
+    d.rect(3, 8, 21, 27, "bgk", rad=1.6)
+    d.rect(4, 9, 20, 26, "w", fill=False, wd=1.3, rad=1.2)
+    for i, c in enumerate(("b", "g", "o")):
+        y = 12 + i * 4.4
+        d.rect(6.5, y, 17.5, y + 2.8, c, rad=0.6)
+
+
+def project_bay(d):
+    # baie du projet : fenêtre et tuiles de médias
+    d.rect(3.5, 4.5, 26.5, 25.5, "d", fill=False, wd=1.2, rad=1.2)
+    d.line([(3.5, 8.5), (26.5, 8.5)], "d", 1.0)
+    cols = (("b", "g", "p"), ("o", "b", "y"))
+    for r in range(2):
+        for c in range(3):
+            x = 5.6 + c * 6.9; y = 10.8 + r * 7.2
+            d.rect(x, y, x + 5.6, y + 5.6, cols[r][c], rad=0.8)
+    for (x, y) in ((5.6, 10.8), (12.5, 18)):
+        pts = [(x + 0.8 + i * 0.4, y + 2.8 + 1.6 * math.sin(i * 1.3) * math.sin(math.pi * i / 10)) for i in range(11)]
+        d.line(pts, "bgk", 0.7)
+
+
+def region_marker_manager(d):
+    # marqueur et région sur la règle, pastille de gestionnaire
+    d.line([(3.5, 25.5), (26.5, 25.5)], "d", 1.0)
+    _marker(d, 5, 4, 25, "r", 7, 5)
+    d.rect(10, 5.5, 25, 10.5, "p", rad=0.8)
+    d.line([(10, 10.5), (10, 15)], "p", 1.2); d.line([(25, 10.5), (25, 13)], "p", 1.2)
+    _list_badge(d, 19.5, 20)
+
+
+def envelope_manager(d):
+    # enveloppe à points, pastille de gestionnaire
+    pts = [(4, 15), (9, 6.5), (15, 11), (21.5, 4.5), (26, 8)]
+    d.line(pts, "g", 1.6)
+    for q in pts[1:4]: d.circ(*q, 1.7, "w")
+    d.line([(4, 20), (12, 20)], "d", 1.0); d.line([(4, 24.5), (10, 24.5)], "d", 1.0)
+    _list_badge(d, 20, 20.5)
+
+
+def track_manager(d):
+    # pistes avec case affichée / masquée, pastille de gestionnaire
+    for i, c in enumerate(("b", "d", "b", "b")):
+        y = 4.5 + i * 5.2
+        d.rect(3.5, y, 6.5, y + 3, "g" if c == "b" else "d", rad=0.5)
+        d.rect(8, y, 21, y + 3, c, rad=0.6)
+    _list_badge(d, 20.5, 21)
+
+
+def performance_meter(d):
+    # cadran de charge : vert, jaune, rouge, aiguille
+    cx, cy, r = 15, 19, 10
+    d.arc(cx, cy, r, 180, 252, "g", 2.6)
+    d.arc(cx, cy, r, 256, 304, "y", 2.6)
+    d.arc(cx, cy, r, 308, 360, "r", 2.6)
+    a = math.radians(-38)
+    d.line([(cx, cy), (cx + 8.2 * math.cos(a), cy + 8.2 * math.sin(a))], "w", 1.8)
+    d.circ(cx, cy, 2.2, "w")
+    for i, h in enumerate((2.5, 4.5, 3.5, 5.5, 3)):
+        x = 6 + i * 4.4
+        d.rect(x, 26 - h, x + 2.8, 26, "d", rad=0.3)
+
+
+def routing_matrix(d):
+    # matrice de routage : grille, sources en couleur, croisements actifs
+    xs = (11, 15.5, 20, 24.5); ys = (11, 15.5, 20, 24.5)
+    for i, c in enumerate(("b", "g", "o", "p")):
+        d.rect(3.5, ys[i] - 1.4, 7.5, ys[i] + 1.4, c, rad=0.5)
+        d.rect(xs[i] - 1.4, 3.5, xs[i] + 1.4, 7.5, c, rad=0.5)
+    for x in xs: d.line([(x, 9.5), (x, 26.5)], "d", 0.7)
+    for y in ys: d.line([(9.5, y), (26.5, y)], "d", 0.7)
+    for (i, j) in ((0, 0), (1, 0), (1, 2), (2, 1), (3, 3)):
+        d.circ(xs[j], ys[i], 1.9, "w")
+
+
+def track_group_manager(d):
+    # pistes liées par le groupe, pastille de gestionnaire
+    d.rect(3.5, 4.5, 15, 9.5, "b", rad=0.9); d.rect(3.5, 13, 15, 18, "b", rad=0.9)
+    d.rect(3.5, 21.5, 11, 26.5, "d", rad=0.9)
+    d.circ(19.2, 9.5, 2.8, "y", fill=False, wd=1.5); d.circ(23.8, 9.5, 2.8, "y", fill=False, wd=1.5)
+    _list_badge(d, 21, 21.5)
+
+
+def media_explorer(d):
+    # explorateur de médias : dossier, forme d'onde, lecture de l'aperçu
+    d.poly([(3.5, 5), (9, 5), (10.8, 7), (17, 7), (17, 15), (3.5, 15)], "y")
+    d.poly([(5.5, 9.5), (19.5, 9.5), (17, 15), (3.5, 15)], "o")
+    d.rect(3.5, 18, 26.5, 26, "b", rad=1)
+    d.wave(5, 18, 22, 3, "inv", 0.9, cycles=4)
+    d.circ(21.5, 11, 6.2, "bgk"); d.circ(21.5, 11, 4.8, "g")
+    d.poly([(20, 8.4), (20, 13.6), (24.2, 11)], "bgk")
+
+
 ICONS = [
     ("project_settings", project_settings, "Project settings..."),
     ("open_project", open_project, "Open project..."),
@@ -901,6 +1015,16 @@ ICONS = [
     ("correct_clicks", correct_clicks, "Correct Pop and clicks"),
     ("crossfade_editor", crossfade_editor, "Crossfade editor"),
     ("dynamic_split", dynamic_split, "Dynamic split"),
+    ("fx_browser", fx_browser, "View: Show FX browser window"),
+    ("resources_track_templates", resources_track_templates, "SWS/S&M: Open/close Resources window (track templates)"),
+    ("project_bay", project_bay, "View: Show project bay window"),
+    ("region_marker_manager", region_marker_manager, "View: Show region/marker manager window"),
+    ("envelope_manager", envelope_manager, "View: Show envelope manager window"),
+    ("track_manager", track_manager, "View: Show track manager window"),
+    ("performance_meter", performance_meter, "View: Show performance meter window"),
+    ("routing_matrix", routing_matrix, "View: Show routing matrix window"),
+    ("track_group_manager", track_group_manager, "View: Show track group manager window"),
+    ("media_explorer", media_explorer, "View: Toggle media explorer window"),
 ]
 WIDE = {"render_project": 3}
 
