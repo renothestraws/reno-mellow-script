@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons RM Orange (161 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons RM Orange (162 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.2
+-- @version 1.3
 -- @metapackage
--- @about Jeu de 161 icônes de barre d'outils assorti au thème Default 7.0 RM Orange : tuiles plates à 3 états (repos et survol gris RM, allumé orange #FF941F avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording et Tool Buddy. Fichiers toolbar_icons_rmo_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Ajout de 10 icônes de fenêtres : fx_browser (FX browser), resources_track_templates (SWS Resources, track templates), project_bay (Project bay), region_marker_manager (Region/marker manager), envelope_manager (Envelope manager), track_manager (Track manager), performance_meter (Performance meter), routing_matrix (Routing matrix), track_group_manager (Track group manager), media_explorer (Media explorer)
+-- @about Jeu de 162 icônes de barre d'outils assorti au thème Default 7.0 RM Orange : tuiles plates à 3 états (repos et survol gris RM, allumé orange #FF941F avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording et Tool Buddy. Fichiers toolbar_icons_rmo_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de l'icône mixer (View: Toggle mixer visible)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_add.png > toolbar_icons/toolbar_icons_rmo_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_auto_crossfade.png > toolbar_icons/toolbar_icons_rmo_auto_crossfade.png
@@ -466,6 +466,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_routing_matrix.png > toolbar_icons/toolbar_icons_rmo_routing_matrix.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_track_group_manager.png > toolbar_icons/toolbar_icons_rmo_track_group_manager.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_media_explorer.png > toolbar_icons/toolbar_icons_rmo_media_explorer.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmo_mixer.png > toolbar_icons/toolbar_icons_rmo_mixer.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_dynamic_split.png > toolbar_icons/150/toolbar_icons_rmo_dynamic_split.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_fx_browser.png > toolbar_icons/150/toolbar_icons_rmo_fx_browser.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_resources_track_templates.png > toolbar_icons/150/toolbar_icons_rmo_resources_track_templates.png
@@ -477,6 +478,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_routing_matrix.png > toolbar_icons/150/toolbar_icons_rmo_routing_matrix.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_track_group_manager.png > toolbar_icons/150/toolbar_icons_rmo_track_group_manager.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_media_explorer.png > toolbar_icons/150/toolbar_icons_rmo_media_explorer.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmo_mixer.png > toolbar_icons/150/toolbar_icons_rmo_mixer.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_dynamic_split.png > toolbar_icons/200/toolbar_icons_rmo_dynamic_split.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_fx_browser.png > toolbar_icons/200/toolbar_icons_rmo_fx_browser.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_resources_track_templates.png > toolbar_icons/200/toolbar_icons_rmo_resources_track_templates.png
@@ -488,3 +490,4 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_routing_matrix.png > toolbar_icons/200/toolbar_icons_rmo_routing_matrix.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_track_group_manager.png > toolbar_icons/200/toolbar_icons_rmo_track_group_manager.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_media_explorer.png > toolbar_icons/200/toolbar_icons_rmo_media_explorer.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmo_mixer.png > toolbar_icons/200/toolbar_icons_rmo_mixer.png

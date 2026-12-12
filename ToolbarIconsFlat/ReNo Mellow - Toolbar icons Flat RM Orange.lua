@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons Flat RM Orange (157 icônes plates)
+-- @description ReNo Mellow - Toolbar icons Flat RM Orange (158 icônes plates)
 -- @author ReNo Mellow
--- @version 1.2
+-- @version 1.3
 -- @metapackage
--- @about Jeu de 157 icônes de barre d'outils plates assorti au thème Default 7.0 RM Orange : dessin seul gris clair au repos, plus clair au survol, tuile orange RM #FF941F avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmo_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
--- @changelog Ajout de 10 icônes de fenêtres : fx_browser (FX browser), resources_track_templates (SWS Resources, track templates), project_bay (Project bay), region_marker_manager (Region/marker manager), envelope_manager (Envelope manager), track_manager (Track manager), performance_meter (Performance meter), routing_matrix (Routing matrix), track_group_manager (Track group manager), media_explorer (Media explorer)
+-- @about Jeu de 158 icônes de barre d'outils plates assorti au thème Default 7.0 RM Orange : dessin seul gris clair au repos, plus clair au survol, tuile orange RM #FF941F avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmo_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
+-- @changelog Ajout de l'icône mixer (View: Toggle mixer visible)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_add.png > toolbar_icons/toolbar_icons_rmo_flat_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_auto_crossfade.png > toolbar_icons/toolbar_icons_rmo_flat_auto_crossfade.png
@@ -454,6 +454,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_routing_matrix.png > toolbar_icons/toolbar_icons_rmo_flat_routing_matrix.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_track_group_manager.png > toolbar_icons/toolbar_icons_rmo_flat_track_group_manager.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_media_explorer.png > toolbar_icons/toolbar_icons_rmo_flat_media_explorer.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_mixer.png > toolbar_icons/toolbar_icons_rmo_flat_mixer.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_dynamic_split.png > toolbar_icons/150/toolbar_icons_rmo_flat_dynamic_split.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_fx_browser.png > toolbar_icons/150/toolbar_icons_rmo_flat_fx_browser.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_resources_track_templates.png > toolbar_icons/150/toolbar_icons_rmo_flat_resources_track_templates.png
@@ -465,6 +466,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_routing_matrix.png > toolbar_icons/150/toolbar_icons_rmo_flat_routing_matrix.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_track_group_manager.png > toolbar_icons/150/toolbar_icons_rmo_flat_track_group_manager.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_media_explorer.png > toolbar_icons/150/toolbar_icons_rmo_flat_media_explorer.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_mixer.png > toolbar_icons/150/toolbar_icons_rmo_flat_mixer.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_dynamic_split.png > toolbar_icons/200/toolbar_icons_rmo_flat_dynamic_split.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_fx_browser.png > toolbar_icons/200/toolbar_icons_rmo_flat_fx_browser.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_resources_track_templates.png > toolbar_icons/200/toolbar_icons_rmo_flat_resources_track_templates.png
@@ -476,5 +478,6 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_routing_matrix.png > toolbar_icons/200/toolbar_icons_rmo_flat_routing_matrix.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_track_group_manager.png > toolbar_icons/200/toolbar_icons_rmo_flat_track_group_manager.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_media_explorer.png > toolbar_icons/200/toolbar_icons_rmo_flat_media_explorer.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_mixer.png > toolbar_icons/200/toolbar_icons_rmo_flat_mixer.png
 
 -- Méta-paquet : ce fichier n'est pas installé, il décrit seulement le jeu d'icônes.

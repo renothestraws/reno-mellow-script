@@ -867,6 +867,16 @@ def media_explorer(d):
     d.poly([(20, 8.4), (20, 13.6), (24.2, 11)], "bgk")
 
 
+def mixer(d):
+    # table de mixage : tranches avec faders et vumètres
+    for i, (y, c, lv) in enumerate(((17, "b", 10), (10.5, "g", 15), (19.5, "b", 8), (13.5, "o", 12))):
+        x = 5.5 + i * 6.3
+        d.line([(x, 4.5), (x, 25.5)], "d", 1.3)
+        d.rect(x + 1.6, 25.5 - lv, x + 3.2, 25.5, "g_dim", rad=0.3)
+        d.rect(x - 2.4, y - 1.8, x + 2.4, y + 1.8, c, rad=0.6)
+        d.line([(x - 1.5, y), (x + 1.5, y)], "bgk", 0.8)
+
+
 ICONS = [
     ("project_settings", project_settings, "Project settings..."),
     ("open_project", open_project, "Open project..."),
@@ -1025,6 +1035,7 @@ ICONS = [
     ("routing_matrix", routing_matrix, "View: Show routing matrix window"),
     ("track_group_manager", track_group_manager, "View: Show track group manager window"),
     ("media_explorer", media_explorer, "View: Toggle media explorer window"),
+    ("mixer", mixer, "View: Toggle mixer visible"),
 ]
 WIDE = {"render_project": 3}
 
