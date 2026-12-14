@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.15
+-- @version 1.16
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, External Synchronization, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Prompteur (Reaback-prompter.html) compatible avec les anciens navigateurs : les paroles, accords et commentaires s'affichent désormais sur les vieilles tablettes Android (navigateur Samsung Internet, ancien Chrome). Aucun changement sur les navigateurs récents.
+-- @changelog Prompteur : les balises <br>, <br/> ou <br /> tapées dans les notes d'items deviennent des retours à la ligne (elles ne s'affichent plus sur la tablette).
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
