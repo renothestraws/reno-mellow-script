@@ -127,7 +127,9 @@ function render() {
   else b.hidden = true;
 }
 
-function dec(s) { try { return decodeURIComponent(s).replace(/\r\n?/g, "\n"); } catch (e) { return s; } }
+// <br>, <br/>, <br /> typed in the item notes = line break
+function brk(s) { return s.replace(/\r\n?/g, "\n").replace(/[ \t]*<\s*br\s*\/?\s*>[ \t]*\n?/gi, "\n"); }
+function dec(s) { var t = s; try { t = decodeURIComponent(s); } catch (e) {} return brk(t); }
 
 function handle(text) {
   var ext = {};

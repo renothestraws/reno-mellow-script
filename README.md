@@ -224,6 +224,7 @@ Jeu de 159 icônes `toolbar_icons_reno_<outil>.png` (90 × 30 pour les trois ét
 - **Reaback-prompter** : envoie les notes des items des pistes Lyrics (jaune), Chords (rouge) et Comment (blanc italique)
   vers la page `Reaback-prompter.html` (tablette ou téléphone ; compatible avec les anciens navigateurs Android
   comme Samsung Internet sur les vieilles tablettes).
+  Dans les notes d'items, `<br/>` (ou `<br>`) marque un retour à la ligne.
 - Nouvelle session : **File > Project templates > ReaBack**.
 - Contrôle à distance : Preferences > Control/OSC/web > Add > Web browser interface, puis ouvrir
   `http://<adresse IP de l'ordinateur>:<port>/REABACK.html` (ou `/Reaback-prompter.html`).
