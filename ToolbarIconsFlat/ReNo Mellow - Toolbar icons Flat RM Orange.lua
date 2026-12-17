@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons Flat RM Orange (159 icônes plates)
+-- @description ReNo Mellow - Toolbar icons Flat RM Orange (160 icônes plates)
 -- @author ReNo Mellow
--- @version 1.4
+-- @version 1.5
 -- @metapackage
--- @about Jeu de 159 icônes de barre d'outils plates assorti au thème Default 7.0 RM Orange : dessin seul gris clair au repos, plus clair au survol, tuile orange RM #FF941F avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmo_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
--- @changelog Ajout de l'icône Drum Buddy (toolbar_icons_rmo_flat_drumbuddy)
+-- @about Jeu de 160 icônes de barre d'outils plates assorti au thème Default 7.0 RM Orange : dessin seul gris clair au repos, plus clair au survol, tuile orange RM #FF941F avec dessin clair quand l'icône est allumée ; 100 / 150 / 200 %. Fichiers toolbar_icons_rmo_flat_<outil>.png, à choisir dans Customize toolbars > Icon (filtre « flat »). N'ajoute aucune action.
+-- @changelog Ajout de l'icône REABACK Launch now (toolbar_icons_rmo_flat_reaback_launchnow)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_add.png > toolbar_icons/toolbar_icons_rmo_flat_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_auto_crossfade.png > toolbar_icons/toolbar_icons_rmo_flat_auto_crossfade.png
@@ -106,6 +106,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_reaback_prompter.png > toolbar_icons/toolbar_icons_rmo_flat_reaback_prompter.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_reaback_setup.png > toolbar_icons/toolbar_icons_rmo_flat_reaback_setup.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_reaback_stop.png > toolbar_icons/toolbar_icons_rmo_flat_reaback_stop.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_reaback_launchnow.png > toolbar_icons/toolbar_icons_rmo_flat_reaback_launchnow.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_reaback_toolbar.png > toolbar_icons/toolbar_icons_rmo_flat_reaback_toolbar.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_rec_buddy.png > toolbar_icons/toolbar_icons_rmo_flat_rec_buddy.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmo_flat_record.png > toolbar_icons/toolbar_icons_rmo_flat_record.png
@@ -249,6 +250,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_reaback_prompter.png > toolbar_icons/150/toolbar_icons_rmo_flat_reaback_prompter.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_reaback_setup.png > toolbar_icons/150/toolbar_icons_rmo_flat_reaback_setup.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_reaback_stop.png > toolbar_icons/150/toolbar_icons_rmo_flat_reaback_stop.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_reaback_launchnow.png > toolbar_icons/150/toolbar_icons_rmo_flat_reaback_launchnow.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_reaback_toolbar.png > toolbar_icons/150/toolbar_icons_rmo_flat_reaback_toolbar.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_rec_buddy.png > toolbar_icons/150/toolbar_icons_rmo_flat_rec_buddy.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmo_flat_record.png > toolbar_icons/150/toolbar_icons_rmo_flat_record.png
@@ -392,6 +394,7 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_reaback_prompter.png > toolbar_icons/200/toolbar_icons_rmo_flat_reaback_prompter.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_reaback_setup.png > toolbar_icons/200/toolbar_icons_rmo_flat_reaback_setup.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_reaback_stop.png > toolbar_icons/200/toolbar_icons_rmo_flat_reaback_stop.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_reaback_launchnow.png > toolbar_icons/200/toolbar_icons_rmo_flat_reaback_launchnow.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_reaback_toolbar.png > toolbar_icons/200/toolbar_icons_rmo_flat_reaback_toolbar.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_rec_buddy.png > toolbar_icons/200/toolbar_icons_rmo_flat_rec_buddy.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmo_flat_record.png > toolbar_icons/200/toolbar_icons_rmo_flat_record.png

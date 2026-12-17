@@ -702,6 +702,12 @@ def reaback_previous(d):
     d.poly([(13, 9), (13, 21), (6, 15)], "w"); d.rect(3.6, 9, 6, 21, "w", rad=0.5)
 
 
+def reaback_launchnow(d):
+    for y, x0 in ((10, 6.2), (15, 5.2), (20, 6.2)):
+        d.line([(x0, y), (11.6, y)], "p", 2.2)
+    d.poly([(13.6, 7.5), (13.6, 22.5), (25, 15)], "g")
+
+
 def reaback_toolbar(d):
     _setlist(d, 5, 4, 3, 20, 1)
     d.rect(3.5, 17, 26.5, 26, "w", fill=False, wd=1.2, rad=1.2)
@@ -1022,6 +1028,7 @@ ICONS = [
     ("reaback_previous", reaback_previous, "REABACK: Previous"),
     ("reaback_next", reaback_next, "REABACK: Next"),
     ("reaback_stop", reaback_stop, "REABACK: Stop"),
+    ("reaback_launchnow", reaback_launchnow, "REABACK: Launch now"),
     ("reaback_toolbar", reaback_toolbar, "REABACK: open REABACK toolbar"),
     ("phase_align", phase_align, "Phase Align"),
     ("correct_clicks", correct_clicks, "Correct Pop and clicks"),
