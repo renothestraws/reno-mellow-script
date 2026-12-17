@@ -85,6 +85,14 @@
   .rname .badge { color: var(--dim); font-weight: 400; font-size: .75rem; margin-left: 6px; }
   .mother .rname { color: var(--blue); }
   .rcom { color: var(--dim); font-size: .85rem; margin-top: 2px; overflow-wrap: anywhere; }
+  .rcom.cont { color: var(--green); }
+  .rcom.pause { color: var(--orange); }
+  .rcom.loop { color: var(--blue); }
+  .redit button.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #upnext { margin-top: 8px; font-weight: 700; font-size: 1rem; color: var(--dim); min-height: 1.35em; }
+  #upnext.cd { color: var(--yellow); font-size: 1.35rem; }
+  #upnext.after { color: var(--blue); }
+  #upnext.end { color: var(--orange); }
   .rdur { font: 600 .95rem ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--dim); }
   .redit { grid-column: 1 / -1; display: none; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
   body.edit .redit { display: flex; }
@@ -128,13 +136,14 @@
   <div class="toggles">
     <button id="bMetro">Metronome</button>
     <button id="bCount">Count-in</button>
-    <button id="bAutoStop">Auto stop</button>
+    <button id="bLaunch">Launch now</button>
     <button id="bSmooth">Smooth seek</button>
     <button id="bFollow" class="lit">Follow</button>
     <button id="bEdit">Edit</button>
     <button id="bLive" style="grid-column: 1 / -1">Live loop</button>
     <button id="bExt" style="grid-column: 1 / -1">External Synchronization</button>
   </div>
+  <div id="upnext"></div>
 </header>
 
 <div id="banner" hidden></div>
@@ -177,7 +186,6 @@ const CFG = {
   stopPlayingId: 40328,
   metroId: 40364,                              // overridden by the ids found by REABACK.lua
   countId: "_SWS_AWCOUNTPLAYTOG",               // SWS/AW: Toggle count-in before playback (needs SWS)
-  autoStopId: 41834,                           // Transport: Toggle stop playback at end of loop if repeat is disabled
   smoothId: 40390,                             // Options: Toggle smooth seek
 };
 const EPS = 1e-6;
@@ -189,7 +197,7 @@ const S = {
   conn: false, online: false,
   hb: "", hbAt: 0, ver: "", ack: "",
   tr: { state: 0, pos: 0, rep: false },
-  metro: false, count: false, autoStop: false, smooth: false,
+  metro: false, count: false, smooth: false, upnext: "",
   snap: null,
   edit: false, follow: true,
   lastStatus: "", lastPlayKey: "",
@@ -212,6 +220,47 @@ function fmtTime(sec) {
 function esc(s) {                               // HTML escape
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+// "At end" settings: ea = "S" | "P<seconds>" | "C" (songs), lp = -1 (no loop) | 0 (until released) | turns
+function endAct(r) {
+  const a = (r.ea || "S")[0];
+  const s = parseInt((r.ea || "").slice(1), 10) || 4;
+  return { a: a === "P" || a === "C" ? a : "S", s };
+}
+function endLabel(e) { return e.a === "P" ? `Pause ${e.s} s` : e.a === "C" ? "Continue" : "Stop"; }
+function loopLabel(lp) { return lp === 0 ? "Loop until released" : `Loop ${lp}x`; }
+function songKeys() { return rows().filter((r) => r.d === 0 && !r.off).map((r) => r.k); }
+function dec(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+
+// Total with pauses and extra loop turns (an endless loop counts once)
+function setTotals() {
+  const R = rows();
+  const byKey = {};
+  R.forEach((r) => { byKey[r.k] = r; });
+  const songs = R.filter((r) => r.d === 0 && !r.off);
+  let base = 0, pauses = 0, extra = 0, inf = false;
+  songs.forEach((r, i) => {
+    base += r.e - r.s;
+    const e = endAct(r);
+    if (e.a === "P" && i < songs.length - 1) pauses += e.s;
+  });
+  // parent of a nested row = closest row above with a smaller depth
+  const parentIdx = [];
+  const stack = [];
+  R.forEach((r, i) => {
+    while (stack.length && R[stack[stack.length - 1]].d >= r.d) stack.pop();
+    parentIdx[i] = (r.d > 0 && stack.length) ? stack[stack.length - 1] : -1;
+    stack.push(i);
+  });
+  R.forEach((r, i) => {
+    if (r.d === 0 || r.off || r.lp < 0) return;
+    if (r.lp === 0) { inf = true; return; }
+    let mult = 1, p = parentIdx[i];
+    while (p >= 0) { if (R[p].lp > 1) mult *= R[p].lp; p = parentIdx[p]; }
+    extra += (r.lp - 1) * (r.e - r.s) * mult;
+  });
+  return { full: base + pauses + extra, base, pauses, extra, inf };
+}
+
 function toast(msg) {
   const t = $("toast");
   t.textContent = msg; t.hidden = false;
@@ -288,17 +337,18 @@ async function poll() {
     const text = await api([
       "TRANSPORT",
       `GET/EXTSTATE/${SEC}/ver`, `GET/EXTSTATE/${SEC}/hb`, `GET/EXTSTATE/${SEC}/ack`,
-      `GET/${CFG.metroId}`, `GET/${CFG.countId}`, `GET/${CFG.autoStopId}`, `GET/${CFG.smoothId}`,
+      `GET/EXTSTATE/${SEC}/upnext`,
+      `GET/${CFG.metroId}`, `GET/${CFG.countId}`, `GET/${CFG.smoothId}`,
     ]);
     const r = parseReply(text);
     S.conn = true;
     if (r.tr) S.tr = r.tr;
-    // toggle states come back in the order they were requested: metronome, count-in, auto stop, smooth seek
+    // toggle states come back in the order they were requested: metronome, count-in, smooth seek
     S.metro = (r.cmds[0] || 0) > 0;
     S.count = (r.cmds[1] || 0) > 0;
-    S.autoStop = (r.cmds[2] || 0) > 0;
-    S.smooth = (r.cmds[3] || 0) > 0;
+    S.smooth = (r.cmds[2] || 0) > 0;
     S.ack = r.ext.ack || "";
+    S.upnext = r.ext.upnext || "";
 
     const hb = r.ext.hb || "";
     if (hb !== S.hb) { S.hb = hb; S.hbAt = Date.now(); }
@@ -331,14 +381,28 @@ function renderList() {
     const idHtml = off ? "OFF" : `${r.id}${r.nid !== r.id ? `<small>&rarr; ${r.nid}</small>` : ""}`;
     const badge = r.ch > 0 ? `<span class="badge">${r.ch} nested</span>` : "";
     const name = r.nm ? esc(r.nm) : "(unnamed)";
-    const com = r.cm ? `<div class="rcom">${esc(r.cm)}</div>` : "";
+    let com = "", ends = "";
+    const songsK = songKeys();
+    const isLast = r.d === 0 && !off && songsK[songsK.length - 1] === r.k;
+    if (!off && r.d === 0) {
+      const e = endAct(r);
+      com = isLast ? `<div class="rcom">&rarr; Stop (last song)</div>`
+        : `<div class="rcom${e.a === "C" ? " cont" : e.a === "P" ? " pause" : ""}">&rarr; ${esc(endLabel(e))}</div>`;
+      if (!isLast) ends = `<button data-act="endS" class="${e.a === "S" ? "sel" : ""}">Stop</button>` +
+        `<button data-act="endP" class="${e.a === "P" ? "sel" : ""}">Pause ${e.s} s</button>` +
+        `<button data-act="endC" class="${e.a === "C" ? "sel" : ""}">Continue</button>`;
+    } else if (!off) {
+      if (r.lp >= 0) com = `<div class="rcom loop">&#10227; ${esc(loopLabel(r.lp))}</div>`;
+      ends = `<button data-act="loop" class="${r.lp >= 0 ? "sel" : ""}">Loop</button>` +
+        (r.lp >= 0 ? `<button data-act="turns">${r.lp === 0 ? "Until released" : r.lp + " turns"}</button>` : "");
+    }
     const moves = r.d === 0
       ? `<button data-act="up">&#9650;</button><button data-act="down">&#9660;</button>` : "";
     return `<div class="row${off ? " off" : ""}${r.d > 0 ? " nested" : ""}${r.ch > 0 ? " mother" : ""}" data-i="${i}" style="--d:${r.d}">
       <div class="rid">${idHtml}</div>
       <div><div class="rname">${name}${badge}</div>${com}</div>
       <div class="rdur">${fmtTime(r.e - r.s)}</div>
-      <div class="redit">${moves}<button data-act="rename">Rename</button><button data-act="toggle">${off ? "Enable" : "Disable"}</button><button data-act="comment">Comment</button></div>
+      <div class="redit">${moves}<button data-act="rename">Rename</button><button data-act="toggle">${off ? "Enable" : "Disable"}</button>${ends}</div>
     </div>`;
   }).join("");
   list.scrollTop = keepScroll;
@@ -372,17 +436,19 @@ function renderTotals() {
   const sn = S.snap;
   const el = $("totals");
   if (!sn) { el.innerHTML = ""; return; }
-  let total = 0, totalAll = 0, count = 0;
+  let totalAll = 0, count = 0;
   for (const r of sn.rows) {
     if (r.off) continue;
-    const d = r.e - r.s;
-    totalAll += d; count++;
-    if (r.d === 0) total += d;
+    totalAll += r.e - r.s; count++;
   }
-  let label = sn.nested > 0 ? `Total (${sn.tops} top-level regions` : `Total (${sn.tops} regions`;
+  const T = setTotals();
+  const more = T.pauses > 0 || T.extra > 0 || T.inf;
+  let label = `Total (${sn.tops} songs`;
   if (sn.disabled > 0) label += `, ${sn.disabled} disabled`;
-  label += ")";
-  el.innerHTML = `<div class="t1"><span>${label}</span><span>${fmtTime(total)}</span></div>` +
+  label += more ? ", pauses and loops)" : ")";
+  el.innerHTML = `<div class="t1"><span>${label}</span><span>${fmtTime(T.full)}${T.inf ? " +" : ""}</span></div>` +
+    (more ? `<div class="t2"><span>Songs only</span><span>${fmtTime(T.base)}</span></div>` : "") +
+    (T.inf ? `<div class="t2"><span>(a loop "until released" counts once)</span><span></span></div>` : "") +
     (sn.nested > 0 ? `<div class="t2"><span>Raw sum (${count} regions, nested included)</span><span>${fmtTime(totalAll)}</span></div>` : "");
 }
 
@@ -404,7 +470,20 @@ function renderLive() {
   $("bPlay").classList.toggle("lit", playLit);
   $("bMetro").classList.toggle("lit", S.metro);
   $("bCount").classList.toggle("lit", S.count);
-  $("bAutoStop").classList.toggle("lit", S.autoStop);
+  // What comes next (upnext = mode|seconds|name, published by REABACK.lua)
+  const up = $("upnext");
+  const [um, us, un] = (S.online ? S.upnext : "").split("|");
+  const nm = dec(un || "") || "(unnamed)";
+  up.className = "";
+  if (um === "cd") { up.className = "cd"; up.textContent = `Next: ${nm} in ${us} s`; }
+  else if (um === "end") { up.className = "end"; up.textContent = "Last song: playback stops at the end"; }
+  else if (um === "S" || um === "P" || um === "C") {
+    up.className = "after";
+    up.textContent = `After this song: ${um === "P" ? `Pause ${us} s` : um === "C" ? "Continue" : "Stop"}, then ${nm}`;
+  } else if (um === "ready") { up.textContent = un ? `Ready: ${nm}` : "Ready"; }
+  else up.textContent = "";
+  $("bLaunch").classList.toggle("lit", um === "cd");
+  $("bLaunch").disabled = !S.online;
   $("bSmooth").classList.toggle("lit", S.smooth);
   $("bLive").classList.toggle("lit", !!S.tr.rep);
   const ext = (S.snap && S.snap.ext) || 0;
@@ -442,19 +521,24 @@ function exportTxt() {
   const sn = S.snap;
   if (!sn || !sn.rows.length) { toast("No region to export."); return; }
   const clean = (s) => String(s || "").replace(/[\t\r\n]/g, " ");
-  const lines = ["ID\tName\tComment\tDuration"];
+  const lines = ["ID\tName\tAt end\tDuration"];
   let total = 0, totalAll = 0;
+  const songsK = songKeys();
   for (const r of sn.rows) {
     const dur = r.e - r.s;
     if (r.off) {
-      lines.push(`-\t${clean(r.nm)} [disabled]\t${clean(r.cm)}\t${fmtTime(dur)}`);
+      lines.push(`-\t${clean(r.nm)} [disabled]\t\t${fmtTime(dur)}`);
     } else {
       totalAll += dur;
       if (r.d === 0) total += dur;
-      lines.push(`${r.id}\t${"  ".repeat(r.d)}${clean(r.nm)}\t${clean(r.cm)}\t${fmtTime(dur)}`);
+      const at = r.d === 0 ? (songsK[songsK.length - 1] === r.k ? "Stop (last song)" : endLabel(endAct(r)))
+        : (r.lp >= 0 ? loopLabel(r.lp) : "");
+      lines.push(`${r.id}\t${"  ".repeat(r.d)}${clean(r.nm)}\t${at}\t${fmtTime(dur)}`);
     }
   }
-  lines.push(`\tTOTAL top-level regions (${sn.tops})\t\t${fmtTime(total)}`);
+  const T = setTotals();
+  lines.push(`\tTOTAL with pauses and loops (${sn.tops} songs)\t\t${fmtTime(T.full)}${T.inf ? " + endless loop(s)" : ""}`);
+  lines.push(`\tSongs only (${sn.tops})\t\t${fmtTime(total)}`);
   if (sn.nested > 0) lines.push(`\tRaw sum, nested regions included (${sn.rows.length - sn.disabled})\t\t${fmtTime(totalAll)}`);
   if (sn.disabled > 0) lines.push(`\t(${sn.disabled} disabled region(s) excluded from totals)\t\t`);
   const blob = new Blob([lines.join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
@@ -490,7 +574,7 @@ $("bPrev").onclick = () => send("prev");
 $("bNext").onclick = () => send("next");
 $("bMetro").onclick = () => direct(CFG.metroId);
 $("bCount").onclick = () => direct(CFG.countId);
-$("bAutoStop").onclick = () => direct(CFG.autoStopId);
+$("bLaunch").onclick = () => send("launch");
 $("bSmooth").onclick = () => direct(CFG.smoothId);
 $("bFollow").onclick = () => { S.follow = !S.follow; $("bFollow").classList.toggle("lit", S.follow); };
 $("bEdit").onclick = () => setEdit(!S.edit);
@@ -536,9 +620,22 @@ $("list").addEventListener("click", (ev) => {
         if (txt !== null) send("rename", r.k, txt);
         break;
       }
-      case "comment": {
-        const txt = prompt("Comment", r.cm || "");
-        if (txt !== null) send("comment", r.k, txt);
+      case "endS": send("endact", r.k, "S"); break;
+      case "endC": send("endact", r.k, "C"); break;
+      case "endP": {
+        const e = endAct(r);
+        const txt = prompt("Pause length (seconds)", String(e.s));
+        if (txt === null) break;
+        const n = Math.max(1, Math.min(600, parseInt(txt, 10) || e.s));
+        send("endact", r.k, "P" + n);
+        break;
+      }
+      case "loop": send("loop", r.k, r.lp >= 0 ? "" : "0"); break;
+      case "turns": {
+        const txt = prompt("Number of turns (2 to 16). Empty or 0 = until released", r.lp > 0 ? String(r.lp) : "");
+        if (txt === null) break;
+        const n = parseInt(txt, 10) || 0;
+        send("loop", r.k, String(n <= 0 ? 0 : Math.max(2, Math.min(16, n))));
         break;
       }
     }

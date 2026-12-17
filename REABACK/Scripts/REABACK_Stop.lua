@@ -23,6 +23,14 @@ local function stop_action()
   end
 end
 
-stop_action()
+-- During a pause countdown of the REABACK window, Stop only cancels the automatic restart
+local BRIDGE = "REABACK_REMOTE"
+local hb = tonumber(reaper.GetExtState(BRIDGE, "hb"))
+local up = reaper.GetExtState(BRIDGE, "upnext")
+if hb and math.abs(reaper.time_precise() - hb) < 5 and up:sub(1, 3) == "cd|" then
+  reaper.SetExtState(BRIDGE, "cancel", tostring(reaper.time_precise()), false)
+else
+  stop_action()
+end
 
 rb_toggle("Stop", 0)   -- momentary action: never lit

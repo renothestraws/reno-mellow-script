@@ -1,14 +1,15 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.16
--- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Auto stop, Smooth seek, External Synchronization, export txt. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Prompteur : les balises <br>, <br/> ou <br /> tapées dans les notes d'items deviennent des retours à la ligne (elles ne s'affichent plus sur la tablette).
+-- @version 1.17
+-- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Smooth seek, External Synchronization, export txt. Colonne « At end » : pour chaque chanson Stop, Pause (N secondes puis relance automatique) ou Continue, mémorisé par set ; boucle automatique des régions filles (infinie ou N tours) ; action Launch now. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
+-- @changelog La colonne Comment est remplacée par « At end » : Stop, Pause N s (compte à rebours puis relance) ou Continue à la fin de chaque chanson, réglage propre à chaque set ; case Loop sur les régions filles (boucle infinie ou N tours) ; nouvelle action Launch now ; bouton Auto stop retiré (géré par le script) ; Total avec pauses et tours de boucle ; compte à rebours et titre suivant sur le téléphone et sur le prompteur.
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
 --   [main] Scripts/REABACK_Previous.lua
 --   [main] Scripts/REABACK_Next.lua
 --   [main] Scripts/REABACK_LiveLoop.lua
+--   [main] Scripts/REABACK_LaunchNow.lua
 --   [main] Scripts/Reaback Set up.lua
 --   [main] Scripts/Reaback-prompter.lua
 --   Scripts/Reaback_BBeat_export.lua
@@ -18,6 +19,7 @@
 --   [projecttpl] ProjectTemplates/ReaBack.rpp > ReaBack.rpp
 --   [data] Data/toolbar_icons/REABACK.png > toolbar_icons/REABACK.png
 --   [data] Data/toolbar_icons/REABACK_LiveLoop.png > toolbar_icons/REABACK_LiveLoop.png
+--   [data] Data/toolbar_icons/REABACK_LaunchNow.png > toolbar_icons/REABACK_LaunchNow.png
 --   [data] Data/toolbar_icons/REABACK_Next.png > toolbar_icons/REABACK_Next.png
 --   [data] Data/toolbar_icons/REABACK_PlayStop.png > toolbar_icons/REABACK_PlayStop.png
 --   [data] Data/toolbar_icons/REABACK_Previous.png > toolbar_icons/REABACK_Previous.png
@@ -27,6 +29,7 @@
 --   [data] Data/toolbar_icons/REABACK_Toolbar.png > toolbar_icons/REABACK_Toolbar.png
 --   [data] Data/toolbar_icons/150/REABACK.png > toolbar_icons/150/REABACK.png
 --   [data] Data/toolbar_icons/150/REABACK_LiveLoop.png > toolbar_icons/150/REABACK_LiveLoop.png
+--   [data] Data/toolbar_icons/150/REABACK_LaunchNow.png > toolbar_icons/150/REABACK_LaunchNow.png
 --   [data] Data/toolbar_icons/150/REABACK_Next.png > toolbar_icons/150/REABACK_Next.png
 --   [data] Data/toolbar_icons/150/REABACK_PlayStop.png > toolbar_icons/150/REABACK_PlayStop.png
 --   [data] Data/toolbar_icons/150/REABACK_Previous.png > toolbar_icons/150/REABACK_Previous.png
@@ -36,6 +39,7 @@
 --   [data] Data/toolbar_icons/150/REABACK_Toolbar.png > toolbar_icons/150/REABACK_Toolbar.png
 --   [data] Data/toolbar_icons/200/REABACK.png > toolbar_icons/200/REABACK.png
 --   [data] Data/toolbar_icons/200/REABACK_LiveLoop.png > toolbar_icons/200/REABACK_LiveLoop.png
+--   [data] Data/toolbar_icons/200/REABACK_LaunchNow.png > toolbar_icons/200/REABACK_LaunchNow.png
 --   [data] Data/toolbar_icons/200/REABACK_Next.png > toolbar_icons/200/REABACK_Next.png
 --   [data] Data/toolbar_icons/200/REABACK_PlayStop.png > toolbar_icons/200/REABACK_PlayStop.png
 --   [data] Data/toolbar_icons/200/REABACK_Previous.png > toolbar_icons/200/REABACK_Previous.png
@@ -93,6 +97,21 @@ local applyOnLoad    = false
 local lastCount      = -1
 local lastProj       = nil
 local status         = ""
+
+-- Playback engine state ("At end" of the songs, automatic loops of nested regions, pause countdown)
+local ENG = {
+  cur = nil,          -- song being played: { key, pos, rend, a, s, nextKey }
+  lastPos = nil,      -- play position at the previous tick
+  lastPlaying = false,
+  lastRep = nil,      -- repeat state at the previous tick (nil = unknown)
+  pending = nil,      -- region the user asked to go to while playing: { key, pos, rend, t }
+  contDone = false,   -- the jump of a "Continue" to a non-adjacent song has been queued
+  cd = nil,           -- pause countdown: { t0, secs }
+  engaged = nil,      -- key of the nested region looped by the engine
+  wraps = {},         -- [key] = completed turns of a looped region
+  released = {},      -- [key] = loop released for this pass (cleared when the play position leaves it)
+  lastTs = nil,       -- last time selection written by the engine ("s|e")
+}
 
 local tops, rows, targets = {}, {}, {}   -- régions principales / lignes affichées / nouveaux IDs
 local nestedCount, activeTops, disabledCount = 0, 0, 0
@@ -228,32 +247,67 @@ local function unesc(s)
   return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
 end
 
--- Comments: one per region, stored in the project under the key "C_<region GUID>"
-local comments = {}
-local function load_comments()
-  comments = {}
+-- "At end" settings, stored in the project (one key per region GUID) and copied into each set:
+--   song (top-level region) : "E_<guid>" = "S" (stop) | "P<seconds>" (pause, then play) | "C" (continue)
+--   nested region           : "L_<guid>" = "0" (loop until released) | "<n>" (loop n turns); no key = no loop
+-- (The old "C_<guid>" comments are left untouched in the project, they are simply no longer shown.)
+local PAUSE_DEFAULT, PAUSE_MAX = 4, 600
+local LOOP_MAX = 16
+local endActs, loops = {}, {}
+
+local function parse_end(v)                    -- "S" / "P4" / "C" -> "S" | "P" | "C", seconds
+  v = v or ""
+  local a, n = v:sub(1, 1), tonumber(v:sub(2))
+  if a == "C" then return "C", PAUSE_DEFAULT end
+  if a == "P" then return "P", math.max(1, math.min(PAUSE_MAX, math.floor(n or PAUSE_DEFAULT))) end
+  return "S", PAUSE_DEFAULT
+end
+local function end_str(a, s)
+  if a == "P" then return "P" .. math.floor(s or PAUSE_DEFAULT) end
+  return a == "C" and "C" or "S"
+end
+
+local function load_endsettings()
+  endActs, loops = {}, {}
   local i = 0
   while true do
     local ok, k, v = reaper.EnumProjExtState(0, EXT, i)
     if not ok then break end
-    if k:sub(1, 2) == "C_" and v ~= "" then comments[k:sub(3)] = unesc(v) end
+    if v ~= "" then
+      local p = k:sub(1, 2)
+      if p == "E_" then endActs[k:sub(3)] = v
+      elseif p == "L_" and tonumber(v) then loops[k:sub(3)] = math.floor(tonumber(v)) end
+    end
     i = i + 1
   end
 end
-local function save_comment(key, text)
-  comments[key] = text
-  reaper.SetProjExtState(0, EXT, "C_" .. key, esc(text))   -- empty text removes the key
+
+local function get_end(key) return parse_end(endActs[key]) end
+local function set_end(key, a, s)
+  local v = end_str(a, s)
+  if v == "S" and (endActs[key] or "S") == "S" then return end
+  endActs[key] = (v ~= "S") and v or nil
+  reaper.SetProjExtState(0, EXT, "E_" .. key, v ~= "S" and v or "")   -- empty value removes the key
+  reaper.MarkProjectDirty(0)
+end
+local function get_loop(key) return loops[key] end                     -- nil = no loop, 0 = until released
+local function set_loop(key, n)
+  if n ~= nil then n = math.max(0, math.min(LOOP_MAX, math.floor(n))); if n == 1 then n = 2 end end
+  if loops[key] == n then return end
+  loops[key] = n
+  reaper.SetProjExtState(0, EXT, "L_" .. key, n and tostring(n) or "")
   reaper.MarkProjectDirty(0)
 end
 
--- Un set mémorise, pour chaque région : clé (GUID), position, fin, couleur, nom.
--- Format : nom|clé~début~fin~couleur~nom;clé~...   (l'ancien format "clé;clé" reste lisible)
+-- Un set mémorise, pour chaque région : clé (GUID), position, fin, couleur, nom, réglage de fin, boucle.
+-- Format : nom|clé~début~fin~couleur~nom~fin~boucle;clé~...
+-- (les formats plus anciens "clé~début~fin~couleur~nom" et "clé;clé" restent lisibles)
 local function serialize_set(name, entries)
   local parts = {}
   for _, e in ipairs(entries) do
     if e.pos then
-      parts[#parts + 1] = string.format("%s~%.10f~%.10f~%d~%s", e.key, e.pos, e.rgnend,
-        math.floor(e.color or 0), esc(e.name or ""))
+      parts[#parts + 1] = string.format("%s~%.10f~%.10f~%d~%s~%s~%s", e.key, e.pos, e.rgnend,
+        math.floor(e.color or 0), esc(e.name or ""), e.ea or "S", e.lp and tostring(e.lp) or "")
     else
       parts[#parts + 1] = e.key
     end
@@ -272,10 +326,14 @@ local function load_sets()
       if namep then
         local entries = {}
         for ent in keysp:gmatch("[^;]+") do
-          local key, p, e, c, n = ent:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
+          local key, p, e, c, n, ea, lp = ent:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
+          if not key then
+            key, p, e, c, n = ent:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
+          end
           if key and tonumber(p) and tonumber(e) then
             entries[#entries + 1] = { key = key, pos = tonumber(p), rgnend = tonumber(e),
-                                      color = tonumber(c) or 0, name = unesc(n) }
+                                      color = tonumber(c) or 0, name = unesc(n),
+                                      ea = ea, lp = lp and tonumber(lp) or nil, hasEnd = ea ~= nil }
           else
             entries[#entries + 1] = { key = ent }      -- ancien format : pas de données de restauration
           end
@@ -307,7 +365,7 @@ local function sync(force)
     list, selected, lastClickedKey = {}, {}, nil
     lastProj = proj
     load_sets()
-    load_comments()
+    load_endsettings()
   end
   lastCount = cnt
 
@@ -434,8 +492,10 @@ local function goto_region(r, startPlay)
   reaper.GetSet_LoopTimeRange(true, false, r.pos, r.rgnend, false)   -- time-select
   local playing = (reaper.GetPlayState() & 1) == 1
   if playing then
+    ENG.pending = { key = r.key, pos = r.pos, rend = r.rgnend, t = reaper.time_precise() }
     if reaper.GoToRegion then reaper.GoToRegion(0, r.id, false) end  -- smooth seek (réglages de REAPER)
   else
+    ENG.cd = nil                                                       -- another song chosen: no automatic restart
     reaper.SetEditCurPos(r.pos, true, false)
     if startPlay then reaper.OnPlayButton() end
   end
@@ -503,7 +563,8 @@ local function save_set(name, force)
 
   local entries = {}
   for _, r in ipairs(list) do
-    entries[#entries + 1] = { key = r.key, pos = r.pos, rgnend = r.rgnend, color = r.color, name = r.name }
+    entries[#entries + 1] = { key = r.key, pos = r.pos, rgnend = r.rgnend, color = r.color, name = r.name,
+                              ea = end_str(get_end(r.key)), lp = get_loop(r.key) }
   end
   reaper.SetProjExtState(0, EXT, setid, serialize_set(name, entries))
   reaper.MarkProjectDirty(0)
@@ -564,8 +625,14 @@ local function load_set(set)
     local r = found[i]
     if r and r.key ~= e.key then remap[e.key] = r.key; nremap = nremap + 1 end
   end
-  for oldk, newk in pairs(remap) do
-    if (comments[oldk] or "") ~= "" and (comments[newk] or "") == "" then save_comment(newk, comments[oldk]) end
+  -- "At end" settings of the set (sets saved before version 1.17 have none: current settings are kept)
+  for i, e in ipairs(set.entries) do
+    local r = found[i]
+    if r and e.hasEnd then
+      local a, s = parse_end(e.ea)
+      set_end(r.key, a, s)
+      set_loop(r.key, e.lp)
+    end
   end
   if nremap > 0 then
     for _, s in ipairs(sets) do
@@ -629,6 +696,61 @@ local function default_export_path()
   return dir, base .. "_regions.txt"
 end
 
+------------------------------------------------------------------------
+-- Songs (enabled top-level regions, in list order) and set duration
+------------------------------------------------------------------------
+local function songs()
+  if dirty then rebuild() end
+  local out = {}
+  for _, t in ipairs(tops) do if not t.disabled then out[#out + 1] = t end end
+  return out
+end
+
+-- Song that follows `t` in the list (nil = t is the last song)
+local function next_song(t)
+  local s = songs()
+  for i, x in ipairs(s) do
+    if x == t or x.key == t.key then return s[i + 1] end
+  end
+end
+
+local function end_label(a, s)
+  if a == "P" then return string.format("Pause %d s", s) end
+  return a == "C" and "Continue" or "Stop"
+end
+local function loop_label(n)
+  if n == nil then return "" end
+  return n == 0 and "Loop (until released)" or string.format("Loop %dx", n)
+end
+
+-- full = songs + pauses + extra loop turns ; base = songs only ; inf = an endless loop is set
+local function set_totals()
+  local s = songs()
+  local base, pauses, extra, inf = 0, 0, 0, false
+  for i, t in ipairs(s) do
+    base = base + t.dur
+    local a, sec = get_end(t.key)
+    if a == "P" and i < #s then pauses = pauses + sec end
+  end
+  for _, row in ipairs(rows) do
+    local r = row.r
+    if row.depth > 0 and not r.disabled then
+      local n = get_loop(r.key)
+      if n == 0 then inf = true
+      elseif n and n > 1 then
+        local mult, p = 1, r.parent                      -- turns of looped parents repeat this loop too
+        while p do
+          local pn = get_loop(p.key)
+          if pn and pn > 1 then mult = mult * pn end
+          p = p.parent
+        end
+        extra = extra + (n - 1) * r.dur * mult
+      end
+    end
+  end
+  return base + pauses + extra, base, inf, pauses, extra
+end
+
 local function export_txt()
   if #list == 0 then status = "No region to export."; return end
   local dir, fname = default_export_path()
@@ -648,11 +770,17 @@ local function export_txt()
   if not f then status = "Export failed: " .. tostring(err); return end
   if dirty then rebuild() end
   local total, totalAll = 0, 0
-  f:write("ID\tName\tComment\tDuration\n")
+  local sl = songs()
+  local last = sl[#sl]
+  f:write("ID\tName\tAt end\tDuration\n")
   for _, row in ipairs(rows) do
     local r = row.r
     local nm = (r.name:gsub("[\t\r\n]", " "))
-    local cm = ((comments[r.key] or ""):gsub("[\t\r\n]", " "))
+    local cm = ""
+    if not r.disabled then
+      if row.depth == 0 then cm = (r == last) and "Stop (last song)" or end_label(get_end(r.key))
+      else cm = loop_label(get_loop(r.key)) end
+    end
     if r.disabled then
       f:write(string.format("-\t%s [disabled]\t%s\t%s\n", nm, cm, fmt_time(r.dur)))
     else
@@ -661,7 +789,10 @@ local function export_txt()
       f:write(string.format("%d\t%s%s\t%s\t%s\n", r.id, string.rep("  ", row.depth), nm, cm, fmt_time(r.dur)))
     end
   end
-  f:write(string.format("\tTOTAL top-level regions (%d)\t\t%s\n", activeTops, fmt_time(total)))
+  local full, _, inf = set_totals()
+  f:write(string.format("\tTOTAL with pauses and loops (%d songs)\t\t%s%s\n", activeTops, fmt_time(full),
+    inf and " + endless loop(s)" or ""))
+  f:write(string.format("\tSongs only (%d)\t\t%s\n", activeTops, fmt_time(total)))
   if nestedCount > 0 then
     f:write(string.format("\tRaw sum, nested regions included (%d)\t\t%s\n", #list - disabledCount, fmt_time(totalAll)))
   end
@@ -777,6 +908,11 @@ local function go_relative(dir)
       end
       target = target or regions[#regions]          -- wrap to the last region
     end
+    if (reaper.GetPlayState() & 1) == 1 then
+      ENG.pending = { key = target.key, pos = target.pos, rend = target.rgnend, t = reaper.time_precise() }
+    else
+      ENG.cd = nil
+    end
     reaper.SetEditCurPos(target.pos, true, true)
     reaper.GetSet_LoopTimeRange(true, false, target.pos, target.rgnend, false)
   else
@@ -806,7 +942,9 @@ end
 local cmdMetro,   nameMetro   = find_action("options: toggle metronome", 40364)
 
 -- Native toggle actions with fixed IDs
-local cmdAutoStop = 41834     -- Transport: Toggle stop playback at end of loop if repeat is disabled
+-- 41834 = Transport: Toggle stop playback at end of loop if repeat is disabled.
+-- No longer a button: the engine switches it on or off for each song (Stop / Pause = on, Continue = off).
+local cmdAutoStop = 41834
 local cmdSmooth   = 40390     -- Options: Toggle smooth seek
 local function action_name(id)
   if reaper.kbd_getTextFromCmd and reaper.SectionFromUniqueID then
@@ -814,7 +952,7 @@ local function action_name(id)
   end
   return ""
 end
-local nameAutoStop, nameSmooth = action_name(cmdAutoStop), action_name(cmdSmooth)
+local nameSmooth = action_name(cmdSmooth)
 
 -- External synchronization (button "External Synchronization")
 -- Option 40620: Toggle external timecode synchronization (configured with Reaback Set up).
@@ -866,6 +1004,11 @@ local nameCountIn = action_name(cmdCountIn)
 
 -- Stop: while playing run action 40328, otherwise move the edit cursor to the start of the time selection
 local function stop_action()
+  if ENG.cd then                         -- during a pause countdown: Stop cancels the automatic restart
+    ENG.cd = nil
+    status = "Automatic restart cancelled."
+    return
+  end
   if (reaper.GetPlayState() & 1) == 1 then
     reaper.Main_OnCommand(40328, 0)
   else
@@ -969,6 +1112,308 @@ local function liveloop_action()
   end
 end
 
+------------------------------------------------------------------------
+-- Playback engine
+--   * end of a song: Stop / Pause N s / Continue ("At end" column; the last song always stops).
+--     Stop and Pause use REAPER's "stop at end of loop" option (41834) on the song's time selection,
+--     so playback stops exactly at the end of the region; Continue switches it off and, when the
+--     next song is not right after, queues a smooth seek to it (or seeks at the end if smooth seek is off).
+--   * after a Stop / Pause: edit cursor on the next song; Pause then counts down and starts playback.
+--   * nested regions with "Loop": looped automatically when the play position enters them, until
+--     released by hand (Live loop, Play/Stop) or after the chosen number of turns.
+------------------------------------------------------------------------
+local SIG = "REABACK_REMOTE"                        -- signals of the standalone actions (Launch now, Stop)
+local sigLaunch = reaper.GetExtState(SIG, "launch")
+local sigCancel = reaper.GetExtState(SIG, "cancel")
+local autoStopSaved = nil                           -- state of option 41834 before REABACK took it over
+
+local function find_key(key)
+  for _, r in ipairs(list) do if r.key == key then return r end end
+end
+
+local function autostop_set(want)
+  local on = reaper.GetToggleCommandState(cmdAutoStop) == 1
+  if autoStopSaved == nil then autoStopSaved = on end
+  if on ~= want then reaper.Main_OnCommand(cmdAutoStop, 0) end
+end
+
+local function set_repeat(on)
+  reaper.GetSetRepeat(on and 1 or 0)
+  ENG.lastRep = on
+end
+
+local function select_range(r)
+  if not r then return end
+  local a, b = reaper.GetSet_LoopTimeRange(false, false, 0, 0, false)
+  if math.abs(a - r.pos) > 1e-4 or math.abs(b - r.rgnend) > 1e-4 then
+    reaper.GetSet_LoopTimeRange(true, false, r.pos, r.rgnend, false)
+  end
+end
+
+-- Innermost nested region set to Loop at pos (released ones skipped)
+local function looped_at(pos)
+  local best
+  for _, r in ipairs(list) do
+    if r.parent and not r.disabled and loops[r.key] ~= nil and not ENG.released[r.key]
+       and pos >= r.pos - EPS and pos < r.rgnend - 0.01 then
+      if not best or r.dur < best.dur then best = r end
+    end
+  end
+  return best
+end
+
+local function release_all_at(pos)
+  for _, r in ipairs(list) do
+    if r.parent and loops[r.key] ~= nil and pos >= r.pos - EPS and pos < r.rgnend then ENG.released[r.key] = true end
+  end
+end
+
+local function outside(r, pos) return pos < r.pos - 0.05 or pos > r.rgnend + 0.05 end
+
+local function loops_tick(pos, rep)
+  -- forget the turns / releases of the regions the play position has left
+  for _, t in ipairs({ ENG.released, ENG.wraps }) do
+    for k in pairs(t) do
+      local r = find_key(k)
+      if not r or outside(r, pos) then t[k] = nil end
+    end
+  end
+  -- repeat switched off by someone else (Live loop, Play/Stop, REAPER's button): the loops are let go
+  if ENG.lastRep == true and not rep then
+    release_all_at(pos)
+    ENG.engaged = nil
+    return
+  end
+
+  if ENG.engaged then
+    local e = find_key(ENG.engaged)
+    if not e or not rep then ENG.engaged = nil; return end
+    if outside(e, pos) then                      -- moved elsewhere (Next, click on another region...)
+      ENG.engaged = nil
+      set_repeat(false)
+      select_range(parent_at(pos))
+      return
+    end
+    if ENG.lastPos and pos < ENG.lastPos - 0.05 then ENG.wraps[e.key] = (ENG.wraps[e.key] or 0) + 1 end
+    local inner = looped_at(pos)
+    if inner and inner ~= e and inner.pos >= e.pos - EPS and inner.rgnend <= e.rgnend + EPS then
+      ENG.engaged = inner.key                    -- a looped region inside this one takes over
+      ENG.wraps[inner.key] = ENG.wraps[inner.key] or 0
+      select_range(inner)
+      return
+    end
+    local n = loops[e.key]
+    if n and n > 1 and (ENG.wraps[e.key] or 0) >= n - 1 then
+      ENG.released[e.key] = true                 -- last turn: playback goes on after it
+      local outer = looped_at(pos)
+      if outer then
+        ENG.engaged = outer.key
+        ENG.wraps[outer.key] = ENG.wraps[outer.key] or 0
+        select_range(outer)
+      else
+        ENG.engaged = nil
+        set_repeat(false)
+        select_range(parent_at(pos))
+      end
+    end
+    return
+  end
+
+  if rep then return end                         -- a loop set by hand (Live loop) is left alone
+  local l = looped_at(pos)
+  if l then
+    ENG.engaged = l.key
+    ENG.wraps[l.key] = ENG.wraps[l.key] or 0
+    select_range(l)
+    set_repeat(true)
+  end
+end
+
+local function song_info(t)
+  local a, s = get_end(t.key)
+  local n = next_song(t)
+  if not n then a = "S" end
+  return { key = t.key, pos = t.pos, rend = t.rgnend, a = a, s = s, nextKey = n and n.key }
+end
+
+-- End of the last nested region that ends before the song: a queued smooth seek must wait until then
+local function last_inner_end(t)
+  local m = t.pos
+  for _, r in ipairs(list) do
+    if r.parent and not r.disabled and r.pos >= t.pos - EPS and r.rgnend < t.rgnend - EPS and r.rgnend > m then
+      m = r.rgnend
+    end
+  end
+  return m
+end
+
+-- Playback stopped at the end of a song set to Stop or Pause (or the last song)
+local function song_end(cur)
+  local n = cur.nextKey and find_key(cur.nextKey)
+  if not n or n.disabled then status = "End of the set."; return end
+  reaper.SetEditCurPos(n.pos, true, false)
+  select_range(n)
+  if cur.a == "P" then
+    if extAuto then
+      status = "Pause: waiting for the external sync signal."
+    else
+      ENG.cd = { t0 = reaper.time_precise(), secs = cur.s }
+    end
+  end
+end
+
+-- Launch now: during a pause countdown, starts at once; when stopped, plays the song at the edit cursor
+local function launch_now()
+  ENG.cd = nil
+  if (reaper.GetPlayState() & 1) == 1 then return end
+  select_parent_at(((reaper.GetPlayState() & 2) == 2) and reaper.GetPlayPosition() or reaper.GetCursorPosition())
+  reaper.OnPlayButton()
+end
+
+local function engine_tick()
+  if dirty then rebuild() end
+  local now = reaper.time_precise()
+
+  local v = reaper.GetExtState(SIG, "launch")
+  if v ~= sigLaunch then sigLaunch = v; if v ~= "" then launch_now() end end
+  v = reaper.GetExtState(SIG, "cancel")
+  if v ~= sigCancel then
+    sigCancel = v
+    if v ~= "" and ENG.cd then ENG.cd = nil; status = "Automatic restart cancelled." end
+  end
+
+  local st = reaper.GetPlayState()
+  local playing = (st & 1) == 1
+  local rep = reaper.GetSetRepeat(-1) == 1
+
+  -- time selection moved onto another region by someone else (standalone Next / Previous...)
+  local ta, tb = reaper.GetSet_LoopTimeRange(false, false, 0, 0, false)
+  local tsk = string.format("%.4f|%.4f", ta, tb)
+  local tsChanged = tsk ~= ENG.lastTs
+  ENG.lastTs = tsk
+
+  if not playing then
+    if ENG.lastPlaying then                      -- playback has just stopped or paused
+      local cur = ENG.cur
+      local paused = (st & 2) == 2
+      if cur and not paused and not ENG.pending and ENG.lastRep == false and ENG.lastPos
+         and ENG.lastPos >= cur.rend - 0.3 and cur.a ~= "C" then
+        song_end(cur)
+      end
+      if ENG.engaged and rep then
+        set_repeat(false)
+        select_range(parent_at(ENG.lastPos or 0))
+      end
+      ENG.cur, ENG.pending, ENG.engaged, ENG.contDone = nil, nil, nil, false
+      ENG.wraps, ENG.released = {}, {}
+    end
+    if (st & 2) == 2 then ENG.cd = nil end         -- paused by hand: no automatic restart
+    if ENG.cd and now - ENG.cd.t0 >= ENG.cd.secs then launch_now() end
+    ENG.lastPlaying, ENG.lastPos, ENG.lastState = false, nil, st
+    ENG.lastRep = reaper.GetSetRepeat(-1) == 1
+    return
+  end
+
+  ENG.cd = nil
+  local pos = reaper.GetPlayPosition()
+
+  -- Count-in / pre-roll: playback starts before the edit cursor. Until the play position reaches it,
+  -- the song logic waits (otherwise the end of the previous song could be taken for the current song).
+  if not ENG.lastPlaying then
+    ENG.preroll = ((ENG.lastState or 0) & 2) == 0 and reaper.GetCursorPosition() or nil
+  end
+  if ENG.preroll then
+    if pos < ENG.preroll - 0.02 then
+      ENG.lastPlaying, ENG.lastPos, ENG.lastState = true, nil, st
+      ENG.lastRep = rep
+      return
+    end
+    ENG.preroll = nil
+  end
+
+  loops_tick(pos, rep)
+  rep = reaper.GetSetRepeat(-1) == 1
+
+  if tsChanged and not rep and not ENG.pending and tb - ta > EPS and not (pos >= ta and pos < tb) then
+    for _, r in ipairs(list) do
+      if not r.disabled and math.abs(r.pos - ta) < 1e-4 and math.abs(r.rgnend - tb) < 1e-4 then
+        ENG.pending = { key = r.key, pos = r.pos, rend = r.rgnend, t = now }
+        break
+      end
+    end
+  end
+
+  local T = parent_at(pos)
+  -- region chosen while playing: wait until the play position gets there
+  local p = ENG.pending
+  if p and ((pos >= p.pos - EPS and pos < p.rend) or now - p.t > 120) then
+    ENG.pending, p = nil, nil
+    if not rep then select_range(T) end
+  end
+
+  local prev = ENG.cur
+  if prev and (not T or T.key ~= prev.key) then
+    -- the play position has left the song
+    local natural = ENG.lastPos and ENG.lastPos >= prev.rend - 0.3 and pos >= prev.rend - 0.01 and pos < prev.rend + 1.5
+    if natural and not p and not rep then
+      if prev.a ~= "C" then                      -- not stopped by REAPER (loop points elsewhere...): stop now
+        reaper.OnStopButton()
+        song_end(prev)
+        ENG.cur, ENG.lastPlaying, ENG.lastPos, ENG.lastState = nil, false, nil, 0
+        return
+      end
+      local n = prev.nextKey and find_key(prev.nextKey)
+      if n and not (T and T.key == n.key) then   -- the jump to the next song was not done: seek now
+        ENG.pending = { key = n.key, pos = n.pos, rend = n.rgnend, t = now }
+        reaper.SetEditCurPos(n.pos, true, true)
+        ENG.cur, ENG.lastPos = nil, pos
+        return
+      end
+    end
+    prev = nil
+    ENG.contDone = false
+  end
+
+  local cur = T and song_info(T) or nil
+  ENG.cur = cur
+  if cur and not prev and not rep and not ENG.pending then select_range(T) end
+
+  if cur and not rep then
+    autostop_set(cur.a ~= "C" and not ENG.pending)
+    if cur.a == "C" and not ENG.pending and not ENG.contDone then
+      local n = cur.nextKey and find_key(cur.nextKey)
+      if n and math.abs(n.pos - cur.rend) > 0.001 and reaper.GoToRegion
+         and reaper.GetToggleCommandState(cmdSmooth) == 1 then
+        local from = math.max(cur.rend - 2.0, last_inner_end(T))
+        if pos >= from and from < cur.rend - 0.05 then
+          reaper.GoToRegion(0, n.id, false)      -- smooth seek: jumps right at the end of the song
+          ENG.contDone = true
+        end
+      end
+    end
+  end
+
+  ENG.lastPlaying, ENG.lastPos, ENG.lastState = true, pos, st
+  ENG.lastRep = reaper.GetSetRepeat(-1) == 1
+end
+
+-- What comes next, for the window, the phone and the prompter:
+--   mode "cd" (pause countdown, secs = seconds left), "S" / "P" / "C" (while playing: end of this song),
+--   "end" (last song playing), "ready" (stopped), name = next song (or song at the edit cursor)
+local function upnext()
+  if ENG.cd then
+    local t = parent_at(reaper.GetCursorPosition())
+    return "cd", math.max(0, ENG.cd.secs - (reaper.time_precise() - ENG.cd.t0)), t and t.name or ""
+  end
+  if (reaper.GetPlayState() & 1) == 1 and ENG.cur then
+    local n = ENG.cur.nextKey and find_key(ENG.cur.nextKey)
+    if not n then return "end", 0, "" end
+    return ENG.cur.a, ENG.cur.s, n.name
+  end
+  local t = parent_at(reaper.GetCursorPosition())
+  return "ready", 0, t and t.name or ""
+end
+
 -- Horizontal zoom of the arrange view on a region (small margin on both sides)
 local function zoom_region(r)
   local pad = (r.rgnend - r.pos) * 0.02
@@ -1039,8 +1484,6 @@ local function transport_buttons()
   ImGui.SameLine(ctx)
   toggle_button("Count-in", cmdCountIn, nameCountIn, bw, 28)
   ImGui.SameLine(ctx)
-  toggle_button("Auto stop", cmdAutoStop, nameAutoStop, bw, 28)
-  ImGui.SameLine(ctx)
   toggle_button("Smooth seek", cmdSmooth, nameSmooth, bw, 28)
   ImGui.SameLine(ctx)
   local loopOn = reaper.GetSetRepeat(-1) == 1
@@ -1048,6 +1491,12 @@ local function transport_buttons()
   if ImGui.Button(ctx, "Live loop", bw, 28) then liveloop_action() end
   if loopOn then ImGui.PopStyleColor(ctx, 3) end
   tip("Loop the nested region at the current position (parent if none). Click again: loop off, back to the parent region.")
+  ImGui.SameLine(ctx)
+  local counting = ENG.cd ~= nil
+  if counting then push_on_colors() end
+  if ImGui.Button(ctx, "Launch now", bw, 28) then launch_now() end
+  if counting then ImGui.PopStyleColor(ctx, 3) end
+  tip("During a pause: start the next song at once. When stopped: play the song at the edit cursor.")
   ImGui.SameLine(ctx)
   if ImGui.Button(ctx, "Zoom all", bw, 28) then zoom_all() end
   tip("Zoom on the whole project")
@@ -1063,6 +1512,21 @@ local function transport_buttons()
   tip("Stopped or paused: external timecode sync ON (waits for the signal). "
     .. EXT_DELAY .. " s after playback starts: sync OFF until the next pause or stop. Click again to turn the function off. "
     .. (nameExtSync ~= "" and ("Action: " .. nameExtSync) or ""))
+
+  -- What comes next
+  local mode, secs, nm = upnext()
+  if nm == "" then nm = "(unnamed)" end
+  ImGui.PushFont(ctx, fontBig)
+  if mode == "cd" then
+    ImGui.TextColored(ctx, COL_YELLOW, string.format("Next: %s in %d s", nm, math.ceil(secs)))
+  elseif mode == "end" then
+    ImGui.TextColored(ctx, COL_ORANGE, "Last song: playback stops at the end")
+  elseif mode == "ready" then
+    ImGui.TextDisabled(ctx, (parent_at(reaper.GetCursorPosition()) and ("Ready: " .. nm)) or "Ready")
+  else
+    ImGui.TextColored(ctx, COL_BLUE, string.format("After this song: %s, then %s", end_label(mode, secs), nm))
+  end
+  ImGui.PopFont(ctx)
 end
 
 -- Rename popup (opened by Shift+click on a region)
@@ -1089,6 +1553,71 @@ local function rename_popup()
       ImGui.CloseCurrentPopup(ctx)
     end
     ImGui.EndPopup(ctx)
+  end
+end
+
+-- "At end" column ----------------------------------------------------------
+local END_COL_W = 215
+
+-- Applies a change to this row, or to all the selected rows of the same kind when the row is selected
+local function for_rows(r, depth, fn)
+  local n = 0
+  for _ in pairs(selected) do n = n + 1 end
+  if not selected[r.key] or n < 2 then fn(r.key); return end
+  for _, row in ipairs(rows) do
+    local x = row.r
+    if selected[x.key] and not x.disabled and ((row.depth == 0) == (depth == 0)) then fn(x.key) end
+  end
+end
+
+local LOOP_ITEMS = "Until released\0"
+for i = 2, LOOP_MAX do LOOP_ITEMS = LOOP_ITEMS .. i .. " turns\0" end
+
+local function draw_end_cell(r, depth, isLast)
+  if r.disabled then ImGui.TextDisabled(ctx, "-"); return end
+  if depth == 0 then
+    if isLast then
+      ImGui.TextDisabled(ctx, "Stop (last song)")
+      tip("The last song of the list always stops at the end. Its setting is kept if it moves.")
+      return
+    end
+    local a, sec = get_end(r.key)
+    local idx = (a == "P") and 1 or (a == "C") and 2 or 0
+    ImGui.SetNextItemWidth(ctx, 96)
+    local rv, ni = ImGui.Combo(ctx, "##end", idx, "Stop\0Pause\0Continue\0")
+    if rv and ni ~= idx then
+      local na = ({ [0] = "S", [1] = "P", [2] = "C" })[ni]
+      for_rows(r, depth, function(k) local _, s0 = get_end(k); set_end(k, na, s0) end)
+    end
+    tip("End of this song. Stop: cursor on the next song, press Play. Pause: countdown, then the next song starts. Continue: straight into the next song.")
+    if a == "P" then
+      ImGui.SameLine(ctx)
+      ImGui.SetNextItemWidth(ctx, 52)
+      local rv2, nv = ImGui.InputInt(ctx, "##sec", sec, 0, 0)
+      if rv2 then
+        nv = math.max(1, math.min(PAUSE_MAX, nv))
+        for_rows(r, depth, function(k) local a0 = get_end(k); if a0 == "P" then set_end(k, "P", nv) end end)
+      end
+      tip("Pause length in seconds")
+      ImGui.SameLine(ctx)
+      ImGui.Text(ctx, "s")
+    end
+  else
+    local n = get_loop(r.key)
+    local rv, on = ImGui.Checkbox(ctx, "Loop##lp", n ~= nil)
+    if rv then for_rows(r, depth, function(k) set_loop(k, on and 0 or nil) end) end
+    tip("Loop this region automatically when playback enters it. Live loop or Play/Stop releases it.")
+    if n ~= nil then
+      ImGui.SameLine(ctx)
+      ImGui.SetNextItemWidth(ctx, 120)
+      local cur = (n == 0) and 0 or (n - 1)
+      local rv2, ni = ImGui.Combo(ctx, "##turns", cur, LOOP_ITEMS)
+      if rv2 and ni ~= cur then
+        local nn = (ni == 0) and 0 or (ni + 1)
+        for_rows(r, depth, function(k) if get_loop(k) ~= nil then set_loop(k, nn) end end)
+      end
+      tip("Until released: loops until you press Live loop or Play/Stop. N turns: plays the region N times, then goes on.")
+    end
   end
 end
 
@@ -1124,7 +1653,9 @@ local function draw()
   if dirty then rebuild() end   -- une action de la barre d'outils a pu modifier la liste
   local avail_w, avail_h = ImGui.GetContentRegionAvail(ctx)
   local fh = ImGui.GetFrameHeightWithSpacing(ctx)
-  local table_h = math.max(120, avail_h - fh * (7.2 + (nestedCount > 0 and 1 or 0)))
+  local table_h = math.max(120, avail_h - fh * (8.2 + (nestedCount > 0 and 1 or 0)))
+  local songList = songs()
+  local lastSong = songList[#songList]
 
   local tflags = ImGui.TableFlags_Borders | ImGui.TableFlags_RowBg | ImGui.TableFlags_ScrollY
   local move_from, move_to
@@ -1158,12 +1689,12 @@ local function draw()
     ImGui.TableSetupScrollFreeze(ctx, 0, 1)
     ImGui.TableSetupColumn(ctx, "ID",       ImGui.TableColumnFlags_WidthFixed, 46)
     ImGui.TableSetupColumn(ctx, "Name",      ImGui.TableColumnFlags_WidthStretch, 1.0)
-    ImGui.TableSetupColumn(ctx, "Comment",   ImGui.TableColumnFlags_WidthStretch, 1.4)
+    ImGui.TableSetupColumn(ctx, "At end",    ImGui.TableColumnFlags_WidthFixed, END_COL_W)
     ImGui.TableSetupColumn(ctx, "Duration",    ImGui.TableColumnFlags_WidthFixed, 100)
     ImGui.TableSetupColumn(ctx, "New ID", ImGui.TableColumnFlags_WidthFixed, 66)
     ImGui.TableHeadersRow(ctx)
 
-    local overlapFlag = 0                       -- lets the comment field sit on top of the row's Selectable
+    local overlapFlag = 0                       -- lets the "At end" widgets sit on top of the row's Selectable
     for _, name in ipairs({ "SelectableFlags_AllowOverlap", "SelectableFlags_AllowItemOverlap" }) do
       local ok, v = pcall(function() return ImGui[name] end)
       if ok and type(v) == "number" then overlapFlag = v; break end
@@ -1227,9 +1758,7 @@ local function draw()
       if row.depth > 0 then ImGui.Unindent(ctx, row.depth * 18) end
 
       ImGui.TableNextColumn(ctx)
-      ImGui.SetNextItemWidth(ctx, (ImGui.GetContentRegionAvail(ctx)))
-      local changed, newtext = ImGui.InputText(ctx, "##comment", comments[r.key] or "")
-      if changed then save_comment(r.key, newtext) end
+      draw_end_cell(r, row.depth, r == lastSong)
 
       ImGui.TableNextColumn(ctx)
       if r.disabled then ImGui.TextDisabled(ctx, fmt_time(r.dur)) else ImGui.Text(ctx, fmt_time(r.dur)) end
@@ -1286,22 +1815,38 @@ local function draw()
   if ImGui.BeginTable(ctx, "footer", 5, ImGui.TableFlags_Borders, foot_w, 0) then
     ImGui.TableSetupColumn(ctx, "ID",       ImGui.TableColumnFlags_WidthFixed, 46)
     ImGui.TableSetupColumn(ctx, "Name",      ImGui.TableColumnFlags_WidthStretch, 1.0)
-    ImGui.TableSetupColumn(ctx, "Comment",   ImGui.TableColumnFlags_WidthStretch, 1.4)
+    ImGui.TableSetupColumn(ctx, "At end",    ImGui.TableColumnFlags_WidthFixed, END_COL_W)
     ImGui.TableSetupColumn(ctx, "Duration",    ImGui.TableColumnFlags_WidthFixed, 100)
     ImGui.TableSetupColumn(ctx, "New ID", ImGui.TableColumnFlags_WidthFixed, 66)
     ImGui.TableNextRow(ctx)
     ImGui.TableNextColumn(ctx)
     ImGui.TableNextColumn(ctx)
-    local lbl = string.format((nestedCount > 0) and "Total (%d top-level regions" or "Total (%d regions", activeTops)
+    local full, _, inf, pauses, extra = set_totals()
+    local lbl = string.format("Total (%d songs", activeTops)
     if disabledCount > 0 then
       lbl = lbl .. string.format(", %d disabled", disabledCount)
     end
     lbl = lbl .. ")"
     ImGui.TextColored(ctx, COL_GREEN, lbl)
     ImGui.TableNextColumn(ctx)
+    if pauses > 0 or extra > 0 or inf then
+      ImGui.TextColored(ctx, COL_GREEN, "with pauses and loops")
+      tip(string.format("Songs %s + pauses %s + extra loop turns %s.%s", fmt_time(total), fmt_time(pauses), fmt_time(extra),
+        inf and " A loop 'until released' counts once: the real length can be longer." or ""))
+    end
     ImGui.TableNextColumn(ctx)
-    ImGui.TextColored(ctx, COL_GREEN, fmt_time(total))
+    ImGui.TextColored(ctx, COL_GREEN, fmt_time(full) .. (inf and " +" or ""))
+    if inf then tip("A loop 'until released' counts once: the real length can be longer.") end
     ImGui.TableNextColumn(ctx)
+    if pauses > 0 or extra > 0 or inf then
+      ImGui.TableNextRow(ctx)
+      ImGui.TableNextColumn(ctx)
+      ImGui.TableNextColumn(ctx)
+      ImGui.TextDisabled(ctx, "Songs only")
+      ImGui.TableNextColumn(ctx)
+      ImGui.TableNextColumn(ctx)
+      ImGui.TextDisabled(ctx, fmt_time(total))
+    end
     if nestedCount > 0 then
       ImGui.TableNextRow(ctx)
       ImGui.TableNextColumn(ctx)
@@ -1360,6 +1905,7 @@ end
 local BRIDGE = "REABACK_REMOTE"
 local lastCmd = reaper.GetExtState(BRIDGE, "cmd")    -- ignore a command left over from a previous run
 local snapVer, lastSnap, lastBuild, lastHb = os.time(), "", 0, 0
+local lastUpnext = ""
 
 local function jstr(v)
   v = tostring(v or "")
@@ -1397,9 +1943,9 @@ local function build_snapshot()
   for i, row in ipairs(rows) do
     local r = row.r
     o[#o + 1] = (i > 1 and "," or "") .. string.format(
-      '{"k":%s,"id":%d,"nm":%s,"cm":%s,"s":%s,"e":%s,"d":%d,"off":%d,"nid":%d,"ch":%d}',
-      jstr(r.key), r.id, jstr(r.name), jstr(comments[r.key] or ""), jnum(r.pos), jnum(r.rgnend),
-      row.depth, r.disabled and 1 or 0, targets[r.key] or r.id, #r.children)
+      '{"k":%s,"id":%d,"nm":%s,"ea":%s,"lp":%d,"s":%s,"e":%s,"d":%d,"off":%d,"nid":%d,"ch":%d}',
+      jstr(r.key), r.id, jstr(r.name), jstr(end_str(get_end(r.key))), get_loop(r.key) or -1,
+      jnum(r.pos), jnum(r.rgnend), row.depth, r.disabled and 1 or 0, targets[r.key] or r.id, #r.children)
   end
 
   o[#o + 1] = '],"sets":['
@@ -1418,6 +1964,12 @@ local function bridge_publish()
   end
   if now - lastBuild < 0.15 then return end
   lastBuild = now
+  local mode, secs, nm = upnext()               -- separate key: changes every second during a countdown
+  local un = esc(mode) .. "|" .. string.format("%d", math.ceil(secs)) .. "|" .. esc(nm or "")
+  if un ~= lastUpnext then
+    lastUpnext = un
+    reaper.SetExtState(BRIDGE, "upnext", un, false)
+  end
   local snap = build_snapshot()
   if snap ~= lastSnap then
     lastSnap = snap
@@ -1427,9 +1979,7 @@ local function bridge_publish()
   end
 end
 
-local function find_region(key)
-  for _, r in ipairs(list) do if r.key == key then return r end end
-end
+local find_region = find_key
 local function find_set(id)
   for _, st in ipairs(sets) do if st.id == id then return st end end
 end
@@ -1456,8 +2006,12 @@ local function handle_remote(op, a1, a2)
   elseif op == "toggle" then
     local r = find_region(a1)
     if r then toggle_disabled(r) end
-  elseif op == "comment" then
-    if find_region(a1) then save_comment(a1, a2 or "") end
+  elseif op == "endact" then                     -- a2 = "S" | "P<seconds>" | "C"
+    if find_region(a1) then set_end(a1, parse_end(a2)) end
+  elseif op == "loop" then                       -- a2 = "" (off) | "0" (until released) | "<turns>"
+    if find_region(a1) then set_loop(a1, tonumber(a2 or "")) end
+  elseif op == "launch" then
+    launch_now()
   elseif op == "rename" then
     if find_region(a1) then rename_region(a1, a2 or "") end
   elseif op == "move" then
@@ -1519,7 +2073,7 @@ local function set_toggle(sec, cmd, v)
   end
 end
 
-local TOGGLE_KEYS = { "PlayStop", "LiveLoop", "Stop", "Next", "Previous" }
+local TOGGLE_KEYS = { "PlayStop", "LiveLoop", "Stop", "Next", "Previous", "LaunchNow" }
 local toggle_cmds, toggle_t = {}, 0
 local function sync_toggles()
   local now = reaper.time_precise()
@@ -1547,6 +2101,10 @@ end
 set_toggle(tg_sec, tg_cmd, 1)
 reaper.atexit(function()
   reaper.SetExtState(BRIDGE, "hb", "", false)
+  reaper.SetExtState(BRIDGE, "upnext", "", false)
+  if autoStopSaved ~= nil and (reaper.GetToggleCommandState(cmdAutoStop) == 1) ~= autoStopSaved then
+    reaper.Main_OnCommand(cmdAutoStop, 0)          -- give back the "stop at end of loop" option as it was
+  end
   set_toggle(tg_sec, tg_cmd, 0)
 end)
 
@@ -1555,7 +2113,7 @@ end)
 ------------------------------------------------------------------------
 sync(true)
 load_sets()
-load_comments()
+load_endsettings()
 
 local function loop()
   sync_toggles()
@@ -1563,6 +2121,7 @@ local function loop()
   sync(false)
   if dirty then rebuild() end
   playstart_tick()
+  engine_tick()
   bridge_poll()
   bridge_publish()
 

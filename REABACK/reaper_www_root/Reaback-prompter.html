@@ -37,6 +37,12 @@
   .badge.loop { color: #000; background: #5ac8fa; border-color: #5ac8fa; }
   #banner { position: fixed; left: 0; right: 0; top: 0; padding: 10px; background: #5a1a1a; color: #fff; text-align: center; font-size: 15px; }
   #banner[hidden] { display: none; }
+  /* pause countdown between two songs (sent by the REABACK window) */
+  #next { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 8; background: rgba(0,0,0,.92); display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; padding: 4vmin; }
+  #next[hidden] { display: none !important; }
+  #nLbl { color: #888; font-size: 5vmin; font-weight: 700; letter-spacing: .2em; }
+  #nName { color: #fff; font-size: 9vmin; font-weight: 700; margin: 2vmin 0; overflow-wrap: break-word; word-wrap: break-word; }
+  #nSec { color: #ffe600; font-size: 34vmin; font-weight: 800; line-height: 1; }
 </style>
 </head>
 <body>
@@ -51,6 +57,7 @@
   <div class="lane" id="lyrics"></div>
   <div class="lane" id="comments"></div>
 </div>
+<div id="next" hidden><div id="nLbl">NEXT</div><div id="nName"></div><div id="nSec"></div></div>
 <div id="bar">
   <button id="tL" class="l">Lyrics</button>
   <button id="tC" class="c">Chords</button>
@@ -83,6 +90,7 @@ load();
 var tr = { state: 0, rep: false };
 var data = { l: ["", ""], c: ["", ""], m: ["", ""] };
 var hb = "", hbAt = 0, online = false, conn = false, lastDKey = "";
+var upnext = "";                   // "cd|<seconds>|<next song>" during a pause of the REABACK window
 
 function setOn(el, on) { if (on) el.classList.add("on"); else el.classList.remove("on"); }
 function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
@@ -121,6 +129,14 @@ function render() {
   sp.textContent = st === 1 ? "PLAY" : st === 5 ? "REC" : (st === 2 || st === 6) ? "PAUSE" : "STOP";
   $("sLoop").className = "badge" + (conn && tr.rep ? " loop" : "");
 
+  var nx = $("next"), u = (conn ? upnext : "").split("|");
+  if (u[0] === "cd") {
+    var nn = u[2] || ""; try { nn = decodeURIComponent(nn); } catch (e) {}
+    $("nName").textContent = nn;
+    $("nSec").textContent = u[1] || "";
+    nx.hidden = false;
+  } else nx.hidden = true;
+
   var b = $("banner");
   if (!conn) { b.hidden = false; b.textContent = "No connection to REAPER's web interface."; }
   else if (!online) { b.hidden = false; b.textContent = "Reaback-prompter script is not running in REAPER (run Reaback-prompter.lua from the Action list)."; }
@@ -140,6 +156,7 @@ function handle(text) {
     else if (f[0] === "EXTSTATE") ext[f[2]] = f.slice(3).join("\t");
   }
   conn = true;
+  upnext = ext.upnext || "";
   var h = ext.hb || "";
   var now = new Date().getTime();
   if (h !== hb) { hb = h; hbAt = now; }
@@ -172,7 +189,7 @@ function poll() {
   }
   try {
     var x = new XMLHttpRequest();
-    x.open("GET", "/_/TRANSPORT;GET/EXTSTATE/" + SEC + "/hb;GET/EXTSTATE/" + SEC + "/d", true);
+    x.open("GET", "/_/TRANSPORT;GET/EXTSTATE/" + SEC + "/hb;GET/EXTSTATE/" + SEC + "/d;GET/EXTSTATE/REABACK_REMOTE/upnext", true);
     try { x.setRequestHeader("Cache-Control", "no-cache"); x.setRequestHeader("Pragma", "no-cache"); } catch (e) {}
     x.timeout = 3000;
     x.onreadystatechange = function () {
