@@ -198,6 +198,8 @@ Jeu de 160 icônes `toolbar_icons_reno_<outil>.png` (90 × 30 pour les trois ét
     (saut sans coupure avec Smooth seek réglé sur « fin de région »).
   La chanson suivante est celle d'en dessous dans la liste (régions désactivées sautées) ; la dernière s'arrête toujours.
   Réglage par défaut : Stop. Les réglages sont enregistrés avec chaque set (*Save set*).
+- **Sets** (1.18) : un set mémorise aussi quelles régions sont désactivées (Alt+clic) et les rétablit au chargement
+  (les sets enregistrés avant la 1.18 sont à réenregistrer une fois).
 - **Régions filles** : case **Loop** (boucle automatique quand la lecture y entre, infinie par défaut ou de 2 à 16 tours) ;
   Live loop ou Play/Stop la libère. Le Total ajoute les pauses et les tours de boucle (« + » si une boucle est infinie).
 - Le bouton Auto stop a disparu : REABACK gère seul l'option *stop playback at end of loop* et la remet comme avant à la fermeture.
