@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.17
+-- @version 1.18
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Smooth seek, External Synchronization, export txt. Colonne « At end » : pour chaque chanson Stop, Pause (N secondes puis relance automatique) ou Continue, mémorisé par set ; boucle automatique des régions filles (infinie ou N tours) ; action Launch now. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog La colonne Comment est remplacée par « At end » : Stop, Pause N s (compte à rebours puis relance) ou Continue à la fin de chaque chanson, réglage propre à chaque set ; case Loop sur les régions filles (boucle infinie ou N tours) ; nouvelle action Launch now ; bouton Auto stop retiré (géré par le script) ; Total avec pauses et tours de boucle ; compte à rebours et titre suivant sur le téléphone et sur le prompteur.
+-- @changelog Les sets mémorisent l'état actif / désactivé (Alt+clic) de chaque région et le rétablissent au chargement (les sets enregistrés avant la 1.18 sont à réenregistrer une fois).
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -299,15 +299,17 @@ local function set_loop(key, n)
   reaper.MarkProjectDirty(0)
 end
 
--- Un set mémorise, pour chaque région : clé (GUID), position, fin, couleur, nom, réglage de fin, boucle.
--- Format : nom|clé~début~fin~couleur~nom~fin~boucle;clé~...
+-- Un set mémorise, pour chaque région : clé (GUID), position, fin, couleur, nom, réglage de fin, boucle,
+-- état (1 = désactivée, 0 = active).
+-- Format : nom|clé~début~fin~couleur~nom~fin~boucle~état;clé~...
 -- (les formats plus anciens "clé~début~fin~couleur~nom" et "clé;clé" restent lisibles)
 local function serialize_set(name, entries)
   local parts = {}
   for _, e in ipairs(entries) do
     if e.pos then
-      parts[#parts + 1] = string.format("%s~%.10f~%.10f~%d~%s~%s~%s", e.key, e.pos, e.rgnend,
-        math.floor(e.color or 0), esc(e.name or ""), e.ea or "S", e.lp and tostring(e.lp) or "")
+      local off = (e.off == true and "1") or (e.off == false and "0") or ""
+      parts[#parts + 1] = string.format("%s~%.10f~%.10f~%d~%s~%s~%s~%s", e.key, e.pos, e.rgnend,
+        math.floor(e.color or 0), esc(e.name or ""), e.ea or "S", e.lp and tostring(e.lp) or "", off)
     else
       parts[#parts + 1] = e.key
     end
@@ -326,14 +328,20 @@ local function load_sets()
       if namep then
         local entries = {}
         for ent in keysp:gmatch("[^;]+") do
-          local key, p, e, c, n, ea, lp = ent:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
+          local key, p, e, c, n, ea, lp, off =
+            ent:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
+          if not key then
+            key, p, e, c, n, ea, lp = ent:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
+          end
           if not key then
             key, p, e, c, n = ent:match("^([^~]*)~([^~]*)~([^~]*)~([^~]*)~([^~]*)$")
           end
           if key and tonumber(p) and tonumber(e) then
             entries[#entries + 1] = { key = key, pos = tonumber(p), rgnend = tonumber(e),
                                       color = tonumber(c) or 0, name = unesc(n),
-                                      ea = ea, lp = lp and tonumber(lp) or nil, hasEnd = ea ~= nil }
+                                      ea = ea, lp = lp and tonumber(lp) or nil, hasEnd = ea ~= nil,
+                                      off = (off == "1" and true) or nil }
+            if off == "0" then entries[#entries].off = false end
           else
             entries[#entries + 1] = { key = ent }      -- ancien format : pas de données de restauration
           end
@@ -564,7 +572,7 @@ local function save_set(name, force)
   local entries = {}
   for _, r in ipairs(list) do
     entries[#entries + 1] = { key = r.key, pos = r.pos, rgnend = r.rgnend, color = r.color, name = r.name,
-                              ea = end_str(get_end(r.key)), lp = get_loop(r.key) }
+                              ea = end_str(get_end(r.key)), lp = get_loop(r.key), off = r.disabled and true or false }
   end
   reaper.SetProjExtState(0, EXT, setid, serialize_set(name, entries))
   reaper.MarkProjectDirty(0)
@@ -645,6 +653,45 @@ local function load_set(set)
     reaper.MarkProjectDirty(0)
   end
 
+  -- Enabled / disabled state of the set (sets saved before version 1.18 have none: current state is kept)
+  local toggled, oldSets = 0, 0
+  local want = {}
+  for i, e in ipairs(set.entries) do
+    local r = found[i]
+    if r then
+      if e.off == nil then oldSets = oldSets + 1
+      elseif e.off ~= r.disabled then want[#want + 1] = { key = r.key, id = r.id, off = e.off } end
+    end
+  end
+  if #want > 0 then
+    local usedId = {}
+    for _, x in ipairs(list) do usedId[x.id] = true end
+    reaper.Undo_BeginBlock()
+    reaper.PreventUIRefresh(1)
+    local cache = {}
+    for _, w in ipairs(want) do
+      usedId[w.id] = nil
+      local newid
+      if w.off then
+        newid = DISABLED_BASE + math.max(w.id, 0)
+        while usedId[newid] do newid = newid + 1 end
+      else
+        local orig = w.id - DISABLED_BASE
+        if orig >= 1 and orig < DISABLED_BASE and not usedId[orig] then newid = orig
+        else newid = 1; while usedId[newid] do newid = newid + 1 end end
+      end
+      usedId[newid] = true
+      if set_region_id(w.key, newid, cache) then toggled = toggled + 1 end
+    end
+    reaper.PreventUIRefresh(-1)
+    reaper.UpdateTimeline()
+    reaper.UpdateArrange()
+    reaper.Undo_EndBlock("Load set: enable / disable regions", -1)
+    sync(true)
+    found = match_entries(set)
+    for k in pairs(selected) do selected[k] = nil end
+  end
+
   local newlist, used = {}, {}
   local missing = 0
   for i in ipairs(set.entries) do
@@ -664,6 +711,8 @@ local function load_set(set)
     msg = msg .. string.format(" %d region(s) of the set not found and not restorable (set saved by an older version: save it again).", missing)
   end
   if extra > 0 then msg = msg .. string.format(" %d region(s) not in the set placed at the end.", extra) end
+  if toggled > 0 then msg = msg .. string.format(" %d region(s) enabled / disabled as in the set.", toggled) end
+  if oldSets > 0 then msg = msg .. " This set does not remember which regions are disabled yet: save it again." end
   status = msg
 
   if applyOnLoad then
