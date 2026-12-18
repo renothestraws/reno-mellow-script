@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons (159 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons (160 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.4
+-- @version 1.5
 -- @metapackage
--- @about Jeu de 159 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Ajout de l'icône Drum Buddy (toolbar_icons_reno_drumbuddy)
+-- @about Jeu de 160 icônes de barre d'outils au style ReNo Mellow (tuiles arrondies à 3 états : repos, survol, allumé en vert), en 100 / 150 / 200 %. Actions natives de l'arrangement (projet, options, marqueurs, pistes, édition, tempo), éditeur MIDI (fenêtre, notes, CC et formes de courbe), REABACK et 41 icônes génériques (add, delete, flèches, copier / coller, transport, zoom...). Fichiers toolbar_icons_reno_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de l'icône REABACK Launch now (toolbar_icons_reno_reaback_launchnow)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_reno_add.png > toolbar_icons/toolbar_icons_reno_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_auto_crossfade.png > toolbar_icons/toolbar_icons_reno_auto_crossfade.png
@@ -106,6 +106,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_reno_reaback_prompter.png > toolbar_icons/toolbar_icons_reno_reaback_prompter.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_reaback_setup.png > toolbar_icons/toolbar_icons_reno_reaback_setup.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_reaback_stop.png > toolbar_icons/toolbar_icons_reno_reaback_stop.png
+--   [data] Data/toolbar_icons/toolbar_icons_reno_reaback_launchnow.png > toolbar_icons/toolbar_icons_reno_reaback_launchnow.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_reaback_toolbar.png > toolbar_icons/toolbar_icons_reno_reaback_toolbar.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_rec_buddy.png > toolbar_icons/toolbar_icons_reno_rec_buddy.png
 --   [data] Data/toolbar_icons/toolbar_icons_reno_record.png > toolbar_icons/toolbar_icons_reno_record.png
@@ -249,6 +250,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_reaback_prompter.png > toolbar_icons/150/toolbar_icons_reno_reaback_prompter.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_reaback_setup.png > toolbar_icons/150/toolbar_icons_reno_reaback_setup.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_reaback_stop.png > toolbar_icons/150/toolbar_icons_reno_reaback_stop.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_reno_reaback_launchnow.png > toolbar_icons/150/toolbar_icons_reno_reaback_launchnow.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_reaback_toolbar.png > toolbar_icons/150/toolbar_icons_reno_reaback_toolbar.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_rec_buddy.png > toolbar_icons/150/toolbar_icons_reno_rec_buddy.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_reno_record.png > toolbar_icons/150/toolbar_icons_reno_record.png
@@ -392,6 +394,7 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_reaback_prompter.png > toolbar_icons/200/toolbar_icons_reno_reaback_prompter.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_reaback_setup.png > toolbar_icons/200/toolbar_icons_reno_reaback_setup.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_reaback_stop.png > toolbar_icons/200/toolbar_icons_reno_reaback_stop.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_reno_reaback_launchnow.png > toolbar_icons/200/toolbar_icons_reno_reaback_launchnow.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_reaback_toolbar.png > toolbar_icons/200/toolbar_icons_reno_reaback_toolbar.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_rec_buddy.png > toolbar_icons/200/toolbar_icons_reno_rec_buddy.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_reno_record.png > toolbar_icons/200/toolbar_icons_reno_record.png

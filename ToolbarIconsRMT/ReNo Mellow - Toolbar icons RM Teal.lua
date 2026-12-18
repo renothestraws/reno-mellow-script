@@ -1,9 +1,9 @@
--- @description ReNo Mellow - Toolbar icons RM Teal (163 icônes de barre d'outils)
+-- @description ReNo Mellow - Toolbar icons RM Teal (164 icônes de barre d'outils)
 -- @author ReNo Mellow
--- @version 1.4
+-- @version 1.5
 -- @metapackage
--- @about Jeu de 163 icônes de barre d'outils assorti au thème Default 7.0 RM Teal : tuiles plates à 3 états (repos et survol gris RM, allumé vert RM #6CD9C7 avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording, Tool et Drum Buddy. Fichiers toolbar_icons_rmt_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
--- @changelog Ajout de l'icône Drum Buddy (toolbar_icons_rmt_drumbuddy)
+-- @about Jeu de 164 icônes de barre d'outils assorti au thème Default 7.0 RM Teal : tuiles plates à 3 états (repos et survol gris RM, allumé vert RM #6CD9C7 avec dessin foncé), en 100 / 150 / 200 %. Mêmes outils que ReNo Mellow - Toolbar icons (arrangement, éditeur MIDI, REABACK, icônes génériques) plus Grid, Strip, Recording, Tool et Drum Buddy. Fichiers toolbar_icons_rmt_<outil>.png, à choisir dans Customize toolbars > Icon. N'ajoute aucune action.
+-- @changelog Ajout de l'icône REABACK Launch now (toolbar_icons_rmt_reaback_launchnow)
 -- @provides
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_add.png > toolbar_icons/toolbar_icons_rmt_add.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_auto_crossfade.png > toolbar_icons/toolbar_icons_rmt_auto_crossfade.png
@@ -107,6 +107,7 @@
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_reaback_prompter.png > toolbar_icons/toolbar_icons_rmt_reaback_prompter.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_reaback_setup.png > toolbar_icons/toolbar_icons_rmt_reaback_setup.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_reaback_stop.png > toolbar_icons/toolbar_icons_rmt_reaback_stop.png
+--   [data] Data/toolbar_icons/toolbar_icons_rmt_reaback_launchnow.png > toolbar_icons/toolbar_icons_rmt_reaback_launchnow.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_reaback_toolbar.png > toolbar_icons/toolbar_icons_rmt_reaback_toolbar.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_rec_buddy.png > toolbar_icons/toolbar_icons_rmt_rec_buddy.png
 --   [data] Data/toolbar_icons/toolbar_icons_rmt_record.png > toolbar_icons/toolbar_icons_rmt_record.png
@@ -254,6 +255,7 @@
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_reaback_prompter.png > toolbar_icons/150/toolbar_icons_rmt_reaback_prompter.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_reaback_setup.png > toolbar_icons/150/toolbar_icons_rmt_reaback_setup.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_reaback_stop.png > toolbar_icons/150/toolbar_icons_rmt_reaback_stop.png
+--   [data] Data/toolbar_icons/150/toolbar_icons_rmt_reaback_launchnow.png > toolbar_icons/150/toolbar_icons_rmt_reaback_launchnow.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_reaback_toolbar.png > toolbar_icons/150/toolbar_icons_rmt_reaback_toolbar.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_rec_buddy.png > toolbar_icons/150/toolbar_icons_rmt_rec_buddy.png
 --   [data] Data/toolbar_icons/150/toolbar_icons_rmt_record.png > toolbar_icons/150/toolbar_icons_rmt_record.png
@@ -401,6 +403,7 @@
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_reaback_prompter.png > toolbar_icons/200/toolbar_icons_rmt_reaback_prompter.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_reaback_setup.png > toolbar_icons/200/toolbar_icons_rmt_reaback_setup.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_reaback_stop.png > toolbar_icons/200/toolbar_icons_rmt_reaback_stop.png
+--   [data] Data/toolbar_icons/200/toolbar_icons_rmt_reaback_launchnow.png > toolbar_icons/200/toolbar_icons_rmt_reaback_launchnow.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_reaback_toolbar.png > toolbar_icons/200/toolbar_icons_rmt_reaback_toolbar.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_rec_buddy.png > toolbar_icons/200/toolbar_icons_rmt_rec_buddy.png
 --   [data] Data/toolbar_icons/200/toolbar_icons_rmt_record.png > toolbar_icons/200/toolbar_icons_rmt_record.png
