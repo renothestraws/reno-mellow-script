@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.19
+-- @version 1.20
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Smooth seek, External Synchronization, export txt. Colonne « At end » : pour chaque chanson Stop, Pause (N secondes puis relance automatique) ou Continue, mémorisé par set ; boucle automatique des régions filles (infinie ou N tours) ; action Launch now. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Correction : les sets de plus de 40 régions environ perdaient leurs dernières régions (régions filles comprises), car REAPER coupe les longues valeurs du projet ; un set est maintenant enregistré en plusieurs morceaux. Les sets touchés sont à réenregistrer une fois.
+-- @changelog Le nombre affiché à côté du nom d'un set compte seulement ses régions actives (plus les régions désactivées).
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -342,6 +342,13 @@ local function write_set(id, name, entries)
   end
 end
 
+-- Number of active regions in a set (sets saved before 1.18 do not know: all their regions are counted)
+local function set_count(st)
+  local n = 0
+  for _, e in ipairs(st.entries) do if e.off ~= true then n = n + 1 end end
+  return n
+end
+
 local function load_sets()
   sets = {}
   local all, order = {}, {}
@@ -611,7 +618,9 @@ local function save_set(name, force)
   reaper.MarkProjectDirty(0)
   load_sets()
   for _, s in ipairs(sets) do if s.name == name then selSetId = s.id end end
-  status = string.format("Set '%s' saved (%d regions).", name, #entries)
+  local act = 0
+  for _, e in ipairs(entries) do if not e.off then act = act + 1 end end
+  status = string.format("Set '%s' saved (%d active regions, %d disabled).", name, act, #entries - act)
 end
 
 -- Associe chaque entrée du set à une région existante : même GUID, sinon même position/fin.
@@ -1955,7 +1964,7 @@ local function draw()
   ImGui.SetNextItemWidth(ctx, 220)
   if ImGui.BeginCombo(ctx, "##setcombo", cur and cur.name or "- choose a set -") then
     for _, s in ipairs(sets) do
-      if ImGui.Selectable(ctx, string.format("%s (%d)##%s", s.name, #s.entries, s.id), s.id == selSetId) then
+      if ImGui.Selectable(ctx, string.format("%s (%d)##%s", s.name, set_count(s), s.id), s.id == selSetId) then
         selSetId = s.id
         newSetName = s.name
       end
@@ -2032,7 +2041,7 @@ local function build_snapshot()
 
   o[#o + 1] = '],"sets":['
   for i, st in ipairs(sets) do
-    o[#o + 1] = (i > 1 and "," or "") .. string.format('{"id":%s,"nm":%s,"n":%d}', jstr(st.id), jstr(st.name), #st.entries)
+    o[#o + 1] = (i > 1 and "," or "") .. string.format('{"id":%s,"nm":%s,"n":%d}', jstr(st.id), jstr(st.name), set_count(st))
   end
   o[#o + 1] = '],"sel":' .. jstr(selSetId or "") .. '}'
   return table.concat(o)
