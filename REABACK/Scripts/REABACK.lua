@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.20
+-- @version 1.21
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Smooth seek, External Synchronization, export txt. Colonne « At end » : pour chaque chanson Stop, Pause (N secondes puis relance automatique) ou Continue, mémorisé par set ; boucle automatique des régions filles (infinie ou N tours) ; action Launch now. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Le nombre affiché à côté du nom d'un set compte seulement ses régions actives (plus les régions désactivées).
+-- @changelog Au chargement d'un set, les régions ajoutées au projet après son enregistrement sont désactivées (elles ne faussent plus le set).
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -696,13 +696,28 @@ local function load_set(set)
   end
 
   -- Enabled / disabled state of the set (sets saved before version 1.18 have none: current state is kept)
-  local toggled, oldSets = 0, 0
+  local toggled, oldSets, newOff = 0, 0, 0
   local want = {}
+  local inSet, hasState = {}, false
   for i, e in ipairs(set.entries) do
     local r = found[i]
     if r then
+      inSet[r.key] = true
       if e.off == nil then oldSets = oldSets + 1
-      elseif e.off ~= r.disabled then want[#want + 1] = { key = r.key, id = r.id, off = e.off } end
+      else
+        hasState = true
+        if e.off ~= r.disabled then want[#want + 1] = { key = r.key, id = r.id, off = e.off } end
+      end
+    end
+  end
+  -- Regions added to the project after the set was saved are not part of it: they are disabled
+  -- (only for sets that remember the state of their regions, i.e. saved with version 1.18 or later)
+  if hasState then
+    for _, r in ipairs(list) do
+      if not inSet[r.key] and not r.disabled then
+        want[#want + 1] = { key = r.key, id = r.id, off = true }
+        newOff = newOff + 1
+      end
     end
   end
   if #want > 0 then
@@ -754,6 +769,7 @@ local function load_set(set)
   end
   if extra > 0 then msg = msg .. string.format(" %d region(s) not in the set placed at the end.", extra) end
   if toggled > 0 then msg = msg .. string.format(" %d region(s) enabled / disabled as in the set.", toggled) end
+  if newOff > 0 then msg = msg .. string.format(" %d region(s) added after the set was saved: disabled.", newOff) end
   if oldSets > 0 then msg = msg .. " This set does not remember which regions are disabled yet: save it again." end
   status = msg
 

@@ -202,6 +202,7 @@ Jeu de 160 icônes `toolbar_icons_reno_<outil>.png` (90 × 30 pour les trois ét
   (les sets enregistrés avant la 1.18 sont à réenregistrer une fois).
   Depuis la 1.19, un set est enregistré en plusieurs morceaux (REAPER coupait les sets de plus de 40 régions environ,
   qui perdaient leurs dernières régions) : les sets touchés sont à réenregistrer une fois.
+  Depuis la 1.21, les régions ajoutées au projet après l'enregistrement d'un set sont désactivées quand on le charge.
 - **Régions filles** : case **Loop** (boucle automatique quand la lecture y entre, infinie par défaut ou de 2 à 16 tours) ;
   Live loop ou Play/Stop la libère. Le Total ajoute les pauses et les tours de boucle (« + » si une boucle est infinie).
 - Le bouton Auto stop a disparu : REABACK gère seul l'option *stop playback at end of loop* et la remet comme avant à la fermeture.
