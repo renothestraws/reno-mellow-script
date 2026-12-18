@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.18
+-- @version 1.19
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Smooth seek, External Synchronization, export txt. Colonne « At end » : pour chaque chanson Stop, Pause (N secondes puis relance automatique) ou Continue, mémorisé par set ; boucle automatique des régions filles (infinie ou N tours) ; action Launch now. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Les sets mémorisent l'état actif / désactivé (Alt+clic) de chaque région et le rétablissent au chargement (les sets enregistrés avant la 1.18 sont à réenregistrer une fois).
+-- @changelog Correction : les sets de plus de 40 régions environ perdaient leurs dernières régions (régions filles comprises), car REAPER coupe les longues valeurs du projet ; un set est maintenant enregistré en plusieurs morceaux. Les sets touchés sont à réenregistrer une fois.
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -317,13 +317,47 @@ local function serialize_set(name, entries)
   return esc(name) .. "|" .. table.concat(parts, ";")
 end
 
+-- REAPER hands back project ExtState values cut at about 4 KB: a long set (40 regions and more) lost its last
+-- regions. A set is therefore stored in pieces of SET_CHUNK characters: "S<n>", then "S<n>_2", "S<n>_3"...
+local SET_CHUNK = 1500
+
+local function delete_set_keys(id)
+  reaper.SetProjExtState(0, EXT, id, "")
+  local k = 2
+  while true do
+    local _, v = reaper.GetProjExtState(0, EXT, id .. "_" .. k)
+    if not v or v == "" then break end
+    reaper.SetProjExtState(0, EXT, id .. "_" .. k, "")
+    k = k + 1
+  end
+end
+
+local function write_set(id, name, entries)
+  delete_set_keys(id)
+  local data = serialize_set(name, entries)
+  local n = 1
+  for i = 1, #data, SET_CHUNK do
+    reaper.SetProjExtState(0, EXT, n == 1 and id or (id .. "_" .. n), data:sub(i, i + SET_CHUNK - 1))
+    n = n + 1
+  end
+end
+
 local function load_sets()
   sets = {}
+  local all, order = {}, {}
   local i = 0
   while true do
     local ok, k, v = reaper.EnumProjExtState(0, EXT, i)
     if not ok then break end
+    all[k] = v
+    order[#order + 1] = k
+    i = i + 1
+  end
+  for _, k in ipairs(order) do
+    local v = all[k]
     if k:match("^S%d+$") then
+      local n = 2
+      while all[k .. "_" .. n] do v = v .. all[k .. "_" .. n]; n = n + 1 end
       local namep, keysp = v:match("^([^|]*)|(.*)$")
       if namep then
         local entries = {}
@@ -349,7 +383,6 @@ local function load_sets()
         sets[#sets + 1] = { id = k, num = tonumber(k:sub(2)), name = unesc(namep), entries = entries }
       end
     end
-    i = i + 1
   end
   table.sort(sets, function(a, b) return a.name:lower() < b.name:lower() end)
   local still = false
@@ -574,7 +607,7 @@ local function save_set(name, force)
     entries[#entries + 1] = { key = r.key, pos = r.pos, rgnend = r.rgnend, color = r.color, name = r.name,
                               ea = end_str(get_end(r.key)), lp = get_loop(r.key), off = r.disabled and true or false }
   end
-  reaper.SetProjExtState(0, EXT, setid, serialize_set(name, entries))
+  write_set(setid, name, entries)
   reaper.MarkProjectDirty(0)
   load_sets()
   for _, s in ipairs(sets) do if s.name == name then selSetId = s.id end end
@@ -648,7 +681,7 @@ local function load_set(set)
       for _, e in ipairs(s.entries) do
         if remap[e.key] then e.key = remap[e.key]; changed = true end
       end
-      if changed then reaper.SetProjExtState(0, EXT, s.id, serialize_set(s.name, s.entries)) end
+      if changed then write_set(s.id, s.name, s.entries) end
     end
     reaper.MarkProjectDirty(0)
   end
@@ -728,7 +761,7 @@ local function delete_set(set, force)
     local ans = reaper.MB("Delete set '" .. set.name .. "'?", TITLE, 4)
     if ans ~= 6 then return end
   end
-  reaper.SetProjExtState(0, EXT, set.id, "")
+  delete_set_keys(set.id)
   reaper.MarkProjectDirty(0)
   load_sets()
   status = "Set '" .. set.name .. "' deleted."
