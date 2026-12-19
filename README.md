@@ -205,6 +205,10 @@ Jeu de 160 icônes `toolbar_icons_reno_<outil>.png` (90 × 30 pour les trois ét
   Depuis la 1.21, les régions ajoutées au projet après l'enregistrement d'un set sont désactivées quand on le charge.
 - **Régions filles** : case **Loop** (boucle automatique quand la lecture y entre, infinie par défaut ou de 2 à 16 tours) ;
   Live loop ou Play/Stop la libère. Le Total ajoute les pauses et les tours de boucle (« + » si une boucle est infinie).
+- **Fenêtre étroite** (1.22 ; dock, écran de portable à 125-150 %) : la colonne Name garde toujours une largeur
+  minimale. La colonne New ID n'apparaît que si l'ordre a changé ; si la place manque, Duration perd les millisecondes
+  (visibles au survol), puis At end devient un menu compact par ligne (Stop, Pause N s, Continue ; secondes de pause
+  réglées dans le menu ; No loop / Until released / N turns pour les régions filles).
 - Le bouton Auto stop a disparu : REABACK gère seul l'option *stop playback at end of loop* et la remet comme avant à la fermeture.
 - Actions isolées à associer à des raccourcis clavier ou MIDI : **REABACK_PlayStop**, **_Stop**, **_Previous**,
   **_Next**, **_LiveLoop**, **_LaunchNow** (pendant une pause : lance tout de suite ; à l'arrêt : joue la chanson au curseur).
