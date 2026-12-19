@@ -1,8 +1,8 @@
 -- @description REABACK (backing tracks on stage: setlist of regions, transport, remote control)
 -- @author ReNo Mellow
--- @version 1.21
+-- @version 1.22
 -- @about Setlist de scène pour lancer les backing tracks : une chanson = une région mère. Liste des régions réordonnable par glisser-déposer avec renumérotation des IDs (régions filles = ID mère x 100 + n), sets de régions, gros bouton Play/Stop, Previous / Next, Live loop, Metronome, Count-in, Smooth seek, External Synchronization, export txt. Colonne « At end » : pour chaque chanson Stop, Pause (N secondes puis relance automatique) ou Continue, mémorisé par set ; boucle automatique des régions filles (infinie ou N tours) ; action Launch now. Contrôle à distance depuis un téléphone (REABACK.html) et prompteur de paroles / accords pour tablette (Reaback-prompter.html) via l'interface web de REAPER. Fournit aussi le project template ReaBack et les icônes de barre d'outils. Nécessite l'extension ReaImGui (ReaPack > ReaTeam Extensions) ; SWS conseillée, js_ReaScriptAPI optionnelle.
--- @changelog Au chargement d'un set, les régions ajoutées au projet après son enregistrement sont désactivées (elles ne faussent plus le set).
+-- @changelog Liste adaptée aux fenêtres étroites (dock, écran de portable à 125-150 %) : la colonne Name garde une largeur minimale ; New ID n'apparaît que si l'ordre a changé, Duration perd les millisecondes (visibles au survol) et At end devient un menu compact par ligne (durée de pause réglée dans le menu).
 -- @provides
 --   [main] Scripts/REABACK_PlayStop.lua
 --   [main] Scripts/REABACK_Stop.lua
@@ -139,6 +139,15 @@ local function fmt_time(s)
   local sec = math.floor(ms / 1000);  ms = ms - sec * 1000
   if h > 0 then return string.format("%d:%02d:%02d.%03d", h, m, sec, ms) end
   return string.format("%d:%02d.%03d", m, sec, ms)
+end
+
+-- Short form (no milliseconds), used when the window is narrow
+local function fmt_time_short(s)
+  local t = math.floor(math.max(0, s or 0) + 0.5)
+  local h = math.floor(t / 3600); t = t - h * 3600
+  local m = math.floor(t / 60);   t = t - m * 60
+  if h > 0 then return string.format("%d:%02d:%02d", h, m, t) end
+  return string.format("%d:%02d", m, t)
 end
 
 local function tip(text)
@@ -1680,7 +1689,71 @@ end
 local LOOP_ITEMS = "Until released\0"
 for i = 2, LOOP_MAX do LOOP_ITEMS = LOOP_ITEMS .. i .. " turns\0" end
 
-local function draw_end_cell(r, depth, isLast)
+-- Flag that keeps a combo open after a click on one of its items (name depends on the ReaImGui version)
+local KEEP_OPEN_FLAG = 0
+for _, name in ipairs({ "SelectableFlags_NoAutoClosePopups", "SelectableFlags_DontClosePopups" }) do
+  local ok, v = pcall(function() return ImGui[name] end)
+  if ok and type(v) == "number" then KEEP_OPEN_FLAG = v; break end
+end
+
+local END_ITEMS = { { "S", "Stop" }, { "P", "Pause" }, { "C", "Continue" } }
+
+-- Compact "At end" cell: one combo per row, the pause length is set inside the combo
+local function draw_end_cell_compact(r, depth, isLast)
+  if r.disabled then ImGui.TextDisabled(ctx, "-"); return end
+  ImGui.SetNextItemWidth(ctx, -1)
+  if depth == 0 then
+    if isLast then
+      ImGui.TextDisabled(ctx, "Stop (last)")
+      tip("The last song of the list always stops at the end. Its setting is kept if it moves.")
+      return
+    end
+    local a, sec = get_end(r.key)
+    local preview = (a == "P") and string.format("Pause %d s", sec) or (a == "C") and "Continue" or "Stop"
+    if ImGui.BeginCombo(ctx, "##end", preview) then
+      for _, it in ipairs(END_ITEMS) do
+        local flags = (it[1] == "P") and KEEP_OPEN_FLAG or 0
+        if ImGui.Selectable(ctx, it[2], a == it[1], flags) and a ~= it[1] then
+          local na = it[1]
+          for_rows(r, depth, function(k) local _, s0 = get_end(k); set_end(k, na, s0) end)
+          a, sec = get_end(r.key)
+        end
+      end
+      if a == "P" then
+        ImGui.Separator(ctx)
+        ImGui.SetNextItemWidth(ctx, 70)
+        local rv2, nv = ImGui.InputInt(ctx, "seconds##sec", sec, 1, 10)
+        if rv2 then
+          nv = math.max(1, math.min(PAUSE_MAX, nv))
+          for_rows(r, depth, function(k) local a0 = get_end(k); if a0 == "P" then set_end(k, "P", nv) end end)
+        end
+      end
+      ImGui.EndCombo(ctx)
+    end
+    tip("End of this song. Stop: cursor on the next song, press Play. Pause: countdown, then the next song starts (set the seconds in this menu). Continue: straight into the next song.")
+  else
+    local n = get_loop(r.key)
+    local preview = (n == nil) and "No loop" or (n == 0) and "Loop" or string.format("Loop x%d", n)
+    if ImGui.BeginCombo(ctx, "##loop", preview) then
+      if ImGui.Selectable(ctx, "No loop", n == nil) and n ~= nil then
+        for_rows(r, depth, function(k) set_loop(k, nil) end)
+      end
+      if ImGui.Selectable(ctx, "Until released", n == 0) and n ~= 0 then
+        for_rows(r, depth, function(k) set_loop(k, 0) end)
+      end
+      for i = 2, LOOP_MAX do
+        if ImGui.Selectable(ctx, i .. " turns", n == i) and n ~= i then
+          for_rows(r, depth, function(k) set_loop(k, i) end)
+        end
+      end
+      ImGui.EndCombo(ctx)
+    end
+    tip("Loop this region automatically when playback enters it. Until released: loops until you press Live loop or Play/Stop. N turns: plays the region N times, then goes on.")
+  end
+end
+
+local function draw_end_cell(r, depth, isLast, compact)
+  if compact then return draw_end_cell_compact(r, depth, isLast) end
   if r.disabled then ImGui.TextDisabled(ctx, "-"); return end
   if depth == 0 then
     if isLast then
@@ -1726,6 +1799,46 @@ local function draw_end_cell(r, depth, isLast)
       tip("Until released: loops until you press Live loop or Play/Stop. N turns: plays the region N times, then goes on.")
     end
   end
+end
+
+-- Column layout of the region table. Widths are measured with the current font, so they follow the
+-- screen scaling (125 %, 150 %...). When the window is narrow, the Name column keeps a minimum width:
+-- New ID is shown only while the order is changed, then Duration drops the milliseconds, then
+-- "At end" becomes a single compact menu per row.
+local function table_layout(avail_w, showNew)
+  local padX = ImGui.GetStyleVar(ctx, ImGui.StyleVar_CellPadding)
+  local fpX  = ImGui.GetStyleVar(ctx, ImGui.StyleVar_FramePadding)
+  local sb   = ImGui.GetStyleVar(ctx, ImGui.StyleVar_ScrollbarSize)
+  local function tw(s) return (ImGui.CalcTextSize(ctx, s)) end
+  local L = { showNew = showNew, compact = false, shortDur = false }
+  L.idW      = math.max(tw("9999"), tw("OFF")) + 4
+  L.newW     = math.max(tw("New ID"), tw("9999")) + 4
+  L.durFullW = tw("0:00:00.000 +") + 4
+  L.durShortW = tw("0:00:00 +") + 4
+  L.endFullW = END_COL_W
+  L.endCompactW = tw("Pause 600 s") + ImGui.GetFrameHeight(ctx) + fpX * 2 + 4
+  local minName = tw("Mmmmmmmmmmmmmm")
+  L.ncols = showNew and 5 or 4
+  local overhead = L.ncols * padX * 2 + L.ncols + 1 + sb     -- cell padding, borders, scrollbar
+  local function name_w(endW, durW)
+    return avail_w - overhead - L.idW - endW - durW - (showNew and L.newW or 0)
+  end
+  L.endW, L.durW = L.endFullW, L.durFullW
+  if name_w(L.endW, L.durW) < minName then
+    L.shortDur, L.durW = true, L.durShortW
+    if name_w(L.endW, L.durW) < minName then
+      L.compact, L.endW = true, L.endCompactW
+    end
+  end
+  return L
+end
+
+local function setup_columns(L)
+  ImGui.TableSetupColumn(ctx, "ID",       ImGui.TableColumnFlags_WidthFixed, L.idW)
+  ImGui.TableSetupColumn(ctx, "Name",     ImGui.TableColumnFlags_WidthStretch, 1.0)
+  ImGui.TableSetupColumn(ctx, "At end",   ImGui.TableColumnFlags_WidthFixed, L.endW)
+  ImGui.TableSetupColumn(ctx, "Duration", ImGui.TableColumnFlags_WidthFixed, L.durW)
+  if L.showNew then ImGui.TableSetupColumn(ctx, "New ID", ImGui.TableColumnFlags_WidthFixed, L.newW) end
 end
 
 local function draw()
@@ -1792,13 +1905,10 @@ local function draw()
   local hBig = ImGui.GetTextLineHeight(ctx)      -- hauteur d'une ligne "grande" (surbrillance de la ligne)
   ImGui.PopFont(ctx)
 
-  if ImGui.BeginTable(ctx, "regions", 5, tflags, avail_w, table_h) then
+  local L = table_layout(avail_w, pending)
+  if ImGui.BeginTable(ctx, "regions", L.ncols, tflags, avail_w, table_h) then
     ImGui.TableSetupScrollFreeze(ctx, 0, 1)
-    ImGui.TableSetupColumn(ctx, "ID",       ImGui.TableColumnFlags_WidthFixed, 46)
-    ImGui.TableSetupColumn(ctx, "Name",      ImGui.TableColumnFlags_WidthStretch, 1.0)
-    ImGui.TableSetupColumn(ctx, "At end",    ImGui.TableColumnFlags_WidthFixed, END_COL_W)
-    ImGui.TableSetupColumn(ctx, "Duration",    ImGui.TableColumnFlags_WidthFixed, 100)
-    ImGui.TableSetupColumn(ctx, "New ID", ImGui.TableColumnFlags_WidthFixed, 66)
+    setup_columns(L)
     ImGui.TableHeadersRow(ctx)
 
     local overlapFlag = 0                       -- lets the "At end" widgets sit on top of the row's Selectable
@@ -1865,17 +1975,21 @@ local function draw()
       if row.depth > 0 then ImGui.Unindent(ctx, row.depth * 18) end
 
       ImGui.TableNextColumn(ctx)
-      draw_end_cell(r, row.depth, r == lastSong)
+      draw_end_cell(r, row.depth, r == lastSong, L.compact)
 
       ImGui.TableNextColumn(ctx)
-      if r.disabled then ImGui.TextDisabled(ctx, fmt_time(r.dur)) else ImGui.Text(ctx, fmt_time(r.dur)) end
-      ImGui.TableNextColumn(ctx)
-      if r.disabled then
-        ImGui.TextDisabled(ctx, "-")
-      else
-        local newid = targets[r.key]
-        if r.id ~= newid then ImGui.TextColored(ctx, COL_ORANGE, tostring(newid))
-        else ImGui.TextDisabled(ctx, tostring(newid)) end
+      local dtxt = L.shortDur and fmt_time_short(r.dur) or fmt_time(r.dur)
+      if r.disabled then ImGui.TextDisabled(ctx, dtxt) else ImGui.Text(ctx, dtxt) end
+      if L.shortDur then tip(fmt_time(r.dur)) end
+      if L.showNew then
+        ImGui.TableNextColumn(ctx)
+        if r.disabled then
+          ImGui.TextDisabled(ctx, "-")
+        else
+          local newid = targets[r.key]
+          if r.id ~= newid then ImGui.TextColored(ctx, COL_ORANGE, tostring(newid))
+          else ImGui.TextDisabled(ctx, tostring(newid)) end
+        end
       end
 
       ImGui.PopID(ctx)
@@ -1919,12 +2033,9 @@ local function draw()
   -- Ligne de total (colonnes alignées sur le tableau) ---------------------
   local foot_w = avail_w
   if scrolling then foot_w = foot_w - ImGui.GetStyleVar(ctx, ImGui.StyleVar_ScrollbarSize) end
-  if ImGui.BeginTable(ctx, "footer", 5, ImGui.TableFlags_Borders, foot_w, 0) then
-    ImGui.TableSetupColumn(ctx, "ID",       ImGui.TableColumnFlags_WidthFixed, 46)
-    ImGui.TableSetupColumn(ctx, "Name",      ImGui.TableColumnFlags_WidthStretch, 1.0)
-    ImGui.TableSetupColumn(ctx, "At end",    ImGui.TableColumnFlags_WidthFixed, END_COL_W)
-    ImGui.TableSetupColumn(ctx, "Duration",    ImGui.TableColumnFlags_WidthFixed, 100)
-    ImGui.TableSetupColumn(ctx, "New ID", ImGui.TableColumnFlags_WidthFixed, 66)
+  local ft = L.shortDur and fmt_time_short or fmt_time
+  if ImGui.BeginTable(ctx, "footer", L.ncols, ImGui.TableFlags_Borders, foot_w, 0) then
+    setup_columns(L)
     ImGui.TableNextRow(ctx)
     ImGui.TableNextColumn(ctx)
     ImGui.TableNextColumn(ctx)
@@ -1937,14 +2048,14 @@ local function draw()
     ImGui.TextColored(ctx, COL_GREEN, lbl)
     ImGui.TableNextColumn(ctx)
     if pauses > 0 or extra > 0 or inf then
-      ImGui.TextColored(ctx, COL_GREEN, "with pauses and loops")
+      ImGui.TextColored(ctx, COL_GREEN, L.compact and "+ pauses" or "with pauses and loops")
       tip(string.format("Songs %s + pauses %s + extra loop turns %s.%s", fmt_time(total), fmt_time(pauses), fmt_time(extra),
         inf and " A loop 'until released' counts once: the real length can be longer." or ""))
     end
     ImGui.TableNextColumn(ctx)
-    ImGui.TextColored(ctx, COL_GREEN, fmt_time(full) .. (inf and " +" or ""))
+    ImGui.TextColored(ctx, COL_GREEN, ft(full) .. (inf and " +" or ""))
     if inf then tip("A loop 'until released' counts once: the real length can be longer.") end
-    ImGui.TableNextColumn(ctx)
+    if L.showNew then ImGui.TableNextColumn(ctx) end
     if pauses > 0 or extra > 0 or inf then
       ImGui.TableNextRow(ctx)
       ImGui.TableNextColumn(ctx)
@@ -1952,7 +2063,7 @@ local function draw()
       ImGui.TextDisabled(ctx, "Songs only")
       ImGui.TableNextColumn(ctx)
       ImGui.TableNextColumn(ctx)
-      ImGui.TextDisabled(ctx, fmt_time(total))
+      ImGui.TextDisabled(ctx, ft(total))
     end
     if nestedCount > 0 then
       ImGui.TableNextRow(ctx)
@@ -1961,7 +2072,7 @@ local function draw()
       ImGui.TextDisabled(ctx, string.format("Raw sum (%d regions, nested included)", #list - disabledCount))
       ImGui.TableNextColumn(ctx)
       ImGui.TableNextColumn(ctx)
-      ImGui.TextDisabled(ctx, fmt_time(totalAll))
+      ImGui.TextDisabled(ctx, ft(totalAll))
     end
     ImGui.EndTable(ctx)
   end
