@@ -96,13 +96,15 @@ function BBM.unused(c)
 end
 
 -- cells of the row, left to right: { n, w, sl } ; a meter stops at the next one
-function BBM.layout(M)
+-- wide = lines of 4: a meter also stops at the end of its line, except one of 8 columns (whole block)
+function BBM.layout(M, wide)
   local out, i = {}, 1
   while i <= BBM.N do
     local sl, w = M[i], 1
     if sl then
       local want = BB.clamp(math.floor(tonumber(sl.w) or 1), 1, BBM.N - i + 1)
       while w < want and not M[i + w] do w = w + 1 end
+      if wide and not (i == 1 and w == BBM.N) then w = math.min(w, 4 - (i - 1) % 4) end
     end
     out[#out + 1] = { n = i, w = w, sl = sl }
     i = i + w
@@ -113,12 +115,13 @@ end
 function BBM.any(M) for i = 1, BBM.N do if M[i] then return true end end return false end
 
 -- fills the free cells with what the track has; returns how many were added
-function BBM.auto_fill(c)
+function BBM.auto_fill(c, wide)
   local M, added = c.board.M, 0
   for _, s in ipairs(BBM.unused(c)) do
     local want, best, bw = BBM.def_width(s.mk, s.st), nil, 0
     local run = 0
-    for _, cell in ipairs(BBM.layout(M)) do
+    for _, cell in ipairs(BBM.layout(M, wide)) do
+      if wide and cell.n == 5 then run = 0 end
       if cell.sl then run = 0 else
         run = run + 1
         local start, got = cell.n - run + 1, math.min(run, want)
@@ -471,7 +474,8 @@ local function draw_spec(ImGui, ctx, dl, F, x, y, w, h, D, s, mini)
     ImGui.DrawList_AddLine(dl, xx, y1, xx, y2, C.border_dim, 1)
     if not mini and w > 130 * s then
       ImGui.PushFont(ctx, F.s)
-      ImGui.DrawList_AddText(dl, xx + 2 * s, y2 - 13 * s, C.dimmer, f >= 1000 and (f // 1000) .. "k" or tostring(f))
+      local t = f >= 1000 and (f // 1000) .. "k" or tostring(f)
+      if xx + 2 * s + ImGui.CalcTextSize(ctx, t) <= x2 then ImGui.DrawList_AddText(dl, xx + 2 * s, y2 - 13 * s, C.dimmer, t) end
       ImGui.PopFont(ctx)
     end
   end

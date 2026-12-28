@@ -16,7 +16,7 @@
 
 local r = reaper
 BB = BB or {}
-BB.VERSION = "1.2"
+BB.VERSION = "1.3"
 BB.S = "ReNoMellow_BoardBuddy"
 BB.RT = "ReNoMellow_BoardBuddy_RT"
 BB.ROOT = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
