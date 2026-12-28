@@ -1,8 +1,8 @@
 -- @description ReNo Mellow - Board Buddy
 -- @author ReNo Mellow
--- @version 1.2
+-- @version 1.3
 -- @about Pedal board / channel strip par piste au look RM : 16 potards + 8 switches (pages A/B) qui affichent les paramètres de plug-ins choisis, pour la dernière piste touchée ; rangée d'afficheurs (RMdelta, RMprobe, accordeur, réduction de gain, niveau) ; board global (FX du master, chaîne de monitoring, actions) ; 27 actions isolées (Knob 01-16, Switch 01-08, A/B) pour un contrôleur MIDI ou le clavier ; Display ; contrôle web (BoardBuddy.html) ; boards sauvegardés entre projets (avec ou sans FX chain). Nécessite ReaImGui.
--- @changelog Rangée d'afficheurs au-dessus des potards : RMdelta, RMprobe (spectre, VU, crêtes), réduction de gain des plug-ins qui la transmettent, RMguitartuner 1.1, niveau de la piste ; aussi dans le Display
+-- @changelog Nouvelle disposition de la fenêtre au choix (réglages > Window layout) : Wide, quatre blocs de 4 x 2 côte à côte (potards, potards, switches, afficheurs), sur deux lignes ; les cases se resserrent pour tenir dans la largeur du docker
 -- @provides
 --   BB_lib.lua
 --   BB_draw.lua
@@ -300,10 +300,12 @@ end
 ---------------------------------------------------------------- meter menu
 local function set_meter(c, n, src) later(function() assign(c, "M", n, BBM.make(c, src), "meter") end) end
 
+local function is_wide() return BB.get("win_layout", "rows") == "wide" end
+
 local function auto_fill(c)
   later(function()
     if not c.glob then r.Undo_BeginBlock() end
-    local added = BBM.auto_fill(c)
+    local added = BBM.auto_fill(c, is_wide())
     if added > 0 then BB.save(c) end
     if not c.glob then r.Undo_EndBlock("Board Buddy: fill the meter row", added > 0 and -1 or 0) end
     say(added > 0 and (added .. " meter(s) added.") or "Nothing to add: no RMdelta (OUT), RMprobe, tuner or gain reduction found, or no free space.")
@@ -342,7 +344,13 @@ local function meter_menu(c)
     end
     if ImGui.BeginMenu(ctx, "Width") then
       for _, w in ipairs({ 1, 2, 3, 4, 6, 8 }) do
-        if n + w - 1 <= BBM.N and ImGui.MenuItem(ctx, w .. (w > 1 and " columns" or " column"), nil, sl.w == w) then
+        local fits, name = n + w - 1 <= BBM.N, w .. (w > 1 and " columns" or " column")
+        if is_wide() then
+          -- lines of 4: a meter stops at the end of its line, or takes the whole block
+          fits = n + w - 1 <= (n > 4 and 8 or 4) or (n == 1 and w == 8)
+          if w == 8 then name = "Whole block (4 x 2)" end
+        end
+        if fits and ImGui.MenuItem(ctx, name, nil, sl.w == w) then
           later(function() modify(c, "M", n, function(x) x.w = w end, "meter width") end)
         end
       end
@@ -422,6 +430,11 @@ local function settings_popup()
   end
   combo("Colour", "color", { { "green", "Green" }, { "orange", "Orange" } }, "green")
   combo("Size", "size", { { "75", "75 %" }, { "100", "100 %" }, { "125", "125 %" }, { "150", "150 %" }, { "200", "200 %" } }, "100")
+  combo("Window layout", "win_layout", { { "rows", "Standard (rows of 8)" }, { "wide", "Wide (blocks of 4 x 2)" } }, "rows")
+  if ImGui.IsItemHovered(ctx) then
+    ImGui.SetTooltip(ctx, "Wide: knobs, knobs, switches and meters side by side, on two lines.\n"
+      .. "In a docker, the cells get narrower to fit its width.")
+  end
   check("Meter row", "meters", true)
   ImGui.Separator(ctx)
   ImGui.TextDisabled(ctx, "MIDI")
@@ -709,6 +722,57 @@ local function meter_widget(c, n, sl, x, y, w, h, F, s)
   end
 end
 
+---------------------------------------------------------------- sizes of the two layouts
+local CW, CW_MIN, GAP, GGAP = 84, 62, 6, 14
+-- width of the board (at 100 %) with cells of cw
+local function board_width(cw)
+  if not is_wide() then return 8 * cw + 7 * GAP + GGAP end
+  local packs = BB.flag("meters", true) and 4 or 3
+  return packs * (4 * cw + 3 * GAP) + (packs - 1) * (GAP + GGAP)
+end
+
+-- wide layout in a docker: narrower cells, then a smaller size, so that the board fits
+local function fit(pct, dock_w)
+  if not is_wide() or not dock_w then return pct, CW end
+  local best
+  for _, p in ipairs({ 200, 150, 125, 100, 75 }) do
+    if p <= pct then
+      local free = dock_w / (p / 100) - 20
+      best = p
+      if free >= board_width(CW_MIN) then break end
+    end
+  end
+  best = best or pct
+  local free = dock_w / (best / 100) - 20
+  return best, BB.clamp(CW - (board_width(CW) - free) / (board_width(1) - board_width(0)), CW_MIN, CW)
+end
+
+local function board_wide(c, F, s, cw0)
+  local cw, h, gap, ggap = math.floor(cw0 * s), 112 * s, GAP * s, GGAP * s
+  local x0, y0 = ImGui.GetCursorScreenPos(ctx)
+  local lastk, lastn = BB.last()
+  local pack = 4 * cw + 4 * gap + ggap
+  -- cell i (1-4) of the line (0-1) of a pack (0-3)
+  local function pos(p, i, line) return x0 + p * pack + (i - 1) * (cw + gap), y0 + line * (h + gap) end
+  for n = 1, 16 do
+    local x, y = pos(((n - 1) % 8) // 4, (n - 1) % 4 + 1, (n - 1) // 8)
+    slot_widget(c, "K", n, x, y, cw, h, F, s, lastk, lastn)
+  end
+  for n = 1, 8 do
+    local x, y = pos(2, (n - 1) % 4 + 1, (n - 1) // 4)
+    slot_widget(c, "S", n, x, y, cw, h, F, s, lastk, lastn)
+  end
+  if BB.flag("meters", true) then
+    for _, cell in ipairs(BBM.layout(c.board.M, true)) do
+      local x, y = pos(3, (cell.n - 1) % 4 + 1, (cell.n - 1) // 4)
+      local cols, lines = math.min(cell.w, 4), cell.w > 4 and 2 or 1
+      meter_widget(c, cell.n, cell.sl, x, y, cols * cw + (cols - 1) * gap, lines * h + (lines - 1) * gap, F, s)
+    end
+  end
+  ImGui.SetCursorScreenPos(ctx, x0, y0 + 2 * h + gap + 4 * s)
+  ImGui.Dummy(ctx, board_width(cw0) * s, 1)
+end
+
 local function board(c, F, s)
   local cw, kh, sh, gap, ggap = 84 * s, 112 * s, 96 * s, 6 * s, 14 * s
   local x0, y0 = ImGui.GetCursorScreenPos(ctx)
@@ -736,10 +800,11 @@ local function board(c, F, s)
 end
 
 ---------------------------------------------------------------- loop
+local dock_w = nil
 local function frame()
   local c = BB.tick("main")
   poll_pick()
-  local pct = scale_pct()
+  local pct, cw = fit(scale_pct(), is_docked and dock_w or nil)
   local s, F = pct / 100, FONTS[pct]
   local acc = BBD.accent()
 
@@ -770,10 +835,11 @@ local function frame()
       is_docked = d
       r.SetExtState(DOCK_SEC, DOCK_KEY, d and tostring(ImGui.GetWindowDockID(ctx)) or "0", true)
     end
-    local width = 8 * 84 * s + 7 * 6 * s + 14 * s
+    dock_w = d and ImGui.GetWindowWidth(ctx) or nil
+    local width = board_width(cw) * s
     header(c, F, s, width)
     ImGui.Dummy(ctx, 1, 2 * s)
-    board(c, F, s)
+    if is_wide() then board_wide(c, F, s, cw) else board(c, F, s) end
     if want_menu then ImGui.OpenPopup(ctx, "slotmenu") want_menu = false end
     if menu_slot then slot_menu(c) end
     meter_menu(c)
