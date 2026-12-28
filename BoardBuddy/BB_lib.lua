@@ -1,6 +1,7 @@
 -- @noindex
 -- ReNo Mellow - Board Buddy : shared library (data, context, slot actions).
--- A "board" = 2 pages (A, B) x 16 knobs + 8 switches.
+-- A "board" = 2 pages (A, B) x 16 knobs + 8 switches, and a row of meters common to both pages
+-- (board.M, see BB_meters.lua).
 --   Track board  : saved in the track (P_EXT, saved with the project), follows the last touched track.
 --   Global board : saved in REAPER's settings (all projects), used when no track is touched
 --                  or when the board is switched to Global.
@@ -15,7 +16,7 @@
 
 local r = reaper
 BB = BB or {}
-BB.VERSION = "1.1"
+BB.VERSION = "1.2"
 BB.S = "ReNoMellow_BoardBuddy"
 BB.RT = "ReNoMellow_BoardBuddy_RT"
 BB.ROOT = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or ""
@@ -72,7 +73,7 @@ function BB.unser(s)
 end
 
 function BB.new_board()
-  return { A = { k = {}, s = {} }, B = { k = {}, s = {} } }
+  return { A = { k = {}, s = {} }, B = { k = {}, s = {} }, M = {} }
 end
 
 local function fix(b)
@@ -82,6 +83,7 @@ local function fix(b)
     if type(b[pg].k) ~= "table" then b[pg].k = {} end
     if type(b[pg].s) ~= "table" then b[pg].s = {} end
   end
+  if type(b.M) ~= "table" then b.M = {} end
   return b
 end
 
@@ -362,10 +364,12 @@ end
 ---------------------------------------------------------------- slots
 function BB.page(c) return c.board[c.page] end
 function BB.slot(c, kind, n)
+  if kind == "M" then return c.board.M[n] end
   local pg = BB.page(c)
   return (kind == "K" and pg.k or pg.s)[n]
 end
 function BB.set_slot(c, kind, n, sl)
+  if kind == "M" then c.board.M[n] = sl return end
   local pg = BB.page(c)
   ;(kind == "K" and pg.k or pg.s)[n] = sl
 end
@@ -578,21 +582,11 @@ end
 function BB.annotate(c)
   local b = BB.unser(ser(c.board)) or BB.new_board()
   local tr = c.ftr
-  for _, pg in ipairs({ "A", "B" }) do
-    for _, list in ipairs({ b[pg].k, b[pg].s }) do
-      for _, sl in pairs(list) do
-        if sl.fx then
-          local fx = BB.slot_fx(tr, sl)
-          if fx then
-            sl.fxi, sl.fxf = fx, BB.fx_full(tr, fx)
-            local occ = 0
-            for _, f in ipairs(BB.list_fx(tr)) do
-              if BB.fx_full(tr, f) == sl.fxf then occ = occ + 1 end
-              if f == fx then break end
-            end
-            sl.occ = occ
-          end
-        end
+  for _, list in ipairs({ b.A.k, b.A.s, b.B.k, b.B.s, b.M or {} }) do
+    for _, sl in pairs(list) do
+      if sl.fx then
+        local fx = BB.slot_fx(tr, sl)
+        if fx then sl.fxi, sl.fxf, sl.occ = fx, BB.fx_full(tr, fx), BB.fx_occ(tr, fx) end
       end
     end
   end
@@ -613,6 +607,7 @@ function BB.remap_board(tr, b)
     for i, sl in pairs(b[pg].k) do nb[pg].k[i] = remap_fx(tr, sl) end
     for i, sl in pairs(b[pg].s) do nb[pg].s[i] = remap_fx(tr, sl) end
   end
+  for i, sl in pairs(b.M or {}) do nb.M[i] = remap_fx(tr, sl) end
   return nb
 end
 
