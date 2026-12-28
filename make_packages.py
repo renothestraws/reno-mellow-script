@@ -182,4 +182,4 @@ files += walk(os.path.join(d, "reaper_www_root"), "reaper_www_root")   # contrô
 build("ReNo Mellow - Board Buddy", "ReNo_Mellow_Board_Buddy", header(main, "version"),
       header(main, "changelog"), files,
       no_reg=[BASE + "/BoardBuddy/BB_lib.lua", BASE + "/BoardBuddy/BB_draw.lua", BASE + "/BoardBuddy/BB_meters.lua",
-              BASE + "/BoardBuddy/BB_startup.lua"])
+              BASE + "/BoardBuddy/BB_blocks.lua", BASE + "/BoardBuddy/BB_startup.lua"])

@@ -1,12 +1,13 @@
 -- @description ReNo Mellow - Board Buddy
 -- @author ReNo Mellow
--- @version 1.3
+-- @version 1.4
 -- @about Pedal board / channel strip par piste au look RM : 16 potards + 8 switches (pages A/B) qui affichent les paramètres de plug-ins choisis, pour la dernière piste touchée ; rangée d'afficheurs (RMdelta, RMprobe, accordeur, réduction de gain, niveau) ; board global (FX du master, chaîne de monitoring, actions) ; 27 actions isolées (Knob 01-16, Switch 01-08, A/B) pour un contrôleur MIDI ou le clavier ; Display ; contrôle web (BoardBuddy.html) ; boards sauvegardés entre projets (avec ou sans FX chain). Nécessite ReaImGui.
--- @changelog Nouvelle disposition de la fenêtre au choix (réglages > Window layout) : Wide, quatre blocs de 4 x 2 côte à côte (potards, potards, switches, afficheurs), sur deux lignes ; les cases se resserrent pour tenir dans la largeur du docker
+-- @changelog Blocs libres : les potards, les switches et les afficheurs sont rangés en banques de 4 que l'on affiche, masque et déplace à la souris (bouton Blocks > Arrange blocks) ; dispositions prêtes Rows of 8, Wide (K01-08, K09-16, switches, afficheurs) et Column ; dans un docker étroit, les cases se resserrent
 -- @provides
 --   BB_lib.lua
 --   BB_draw.lua
 --   BB_meters.lua
+--   BB_blocks.lua
 --   BB_startup.lua
 --   [main] ReNo Mellow - Board Buddy - Display.lua
 --   [webinterface] reaper_www_root/BoardBuddy.html > BoardBuddy.html
@@ -46,6 +47,7 @@ local dir = ({ r.get_action_context() })[2]:match("^(.*[/\\])")
 dofile(dir .. "BB_lib.lua")
 dofile(dir .. "BB_draw.lua")
 dofile(dir .. "BB_meters.lua")
+dofile(dir .. "BB_blocks.lua")
 
 if not r.ImGui_GetBuiltinPath then
   r.MB("This script needs ReaImGui.\nInstall it with ReaPack (ReaTeam Extensions), then restart REAPER.",
@@ -112,7 +114,7 @@ local menu_slot = nil            -- { kind, n } of the slot menu
 local want_menu = false
 local input = nil                -- text input popup { title, fields = { {label, buf} }, ok = fn(values) }
 local want_input = false
-local want_settings, want_board = false, false
+local want_settings, want_board, want_blocks = false, false, false
 local picking = nil              -- PromptForAction session { glob, tr, page, kind, n, field }
 local drag_acc = {}
 local message, message_t = nil, 0
@@ -300,12 +302,10 @@ end
 ---------------------------------------------------------------- meter menu
 local function set_meter(c, n, src) later(function() assign(c, "M", n, BBM.make(c, src), "meter") end) end
 
-local function is_wide() return BB.get("win_layout", "rows") == "wide" end
-
 local function auto_fill(c)
   later(function()
     if not c.glob then r.Undo_BeginBlock() end
-    local added = BBM.auto_fill(c, is_wide())
+    local added = BBM.auto_fill(c, BBK.meter_mode(), BBK.meter_shown)
     if added > 0 then BB.save(c) end
     if not c.glob then r.Undo_EndBlock("Board Buddy: fill the meter row", added > 0 and -1 or 0) end
     say(added > 0 and (added .. " meter(s) added.") or "Nothing to add: no RMdelta (OUT), RMprobe, tuner or gain reduction found, or no free space.")
@@ -345,10 +345,11 @@ local function meter_menu(c)
     if ImGui.BeginMenu(ctx, "Width") then
       for _, w in ipairs({ 1, 2, 3, 4, 6, 8 }) do
         local fits, name = n + w - 1 <= BBM.N, w .. (w > 1 and " columns" or " column")
-        if is_wide() then
-          -- lines of 4: a meter stops at the end of its line, or takes the whole block
-          fits = n + w - 1 <= (n > 4 and 8 or 4) or (n == 1 and w == 8)
-          if w == 8 then name = "Whole block (4 x 2)" end
+        local mode = BBK.meter_mode()
+        if mode ~= "row" then
+          -- a meter stops at the end of its block, or takes both when they are one above the other
+          fits = n + w - 1 <= (n > 4 and 8 or 4) or (mode == "stack" and n == 1 and w == 8)
+          if w == 8 then name = "Both blocks (4 x 2)" end
         end
         if fits and ImGui.MenuItem(ctx, name, nil, sl.w == w) then
           later(function() modify(c, "M", n, function(x) x.w = w end, "meter width") end)
@@ -365,7 +366,7 @@ local function meter_menu(c)
     if ImGui.MenuItem(ctx, "Clear meter") then later(function() assign(c, "M", n, nil, "clear") end) end
   end
   ImGui.Separator(ctx)
-  if ImGui.MenuItem(ctx, "Hide the meter row") then BB.set_flag("meters", false) end
+  if ImGui.MenuItem(ctx, "Hide this block") then later(function() BBK.show(n > 4 and "M2" or "M1", false) end) end
   ImGui.EndPopup(ctx)
 end
 
@@ -418,6 +419,8 @@ local function check(label, key, default)
   if ch then BB.set_flag(key, v) end
 end
 
+local arrange = false      -- the window shows the grid of blocks
+
 local function settings_popup()
   if want_settings then ImGui.OpenPopup(ctx, "settings") want_settings = false end
   if not ImGui.BeginPopup(ctx, "settings") then return end
@@ -430,12 +433,10 @@ local function settings_popup()
   end
   combo("Colour", "color", { { "green", "Green" }, { "orange", "Orange" } }, "green")
   combo("Size", "size", { { "75", "75 %" }, { "100", "100 %" }, { "125", "125 %" }, { "150", "150 %" }, { "200", "200 %" } }, "100")
-  combo("Window layout", "win_layout", { { "rows", "Standard (rows of 8)" }, { "wide", "Wide (blocks of 4 x 2)" } }, "rows")
-  if ImGui.IsItemHovered(ctx) then
-    ImGui.SetTooltip(ctx, "Wide: knobs, knobs, switches and meters side by side, on two lines.\n"
-      .. "In a docker, the cells get narrower to fit its width.")
+  if ImGui.Button(ctx, "Arrange blocks...") then
+    arrange = true
+    ImGui.CloseCurrentPopup(ctx)
   end
-  check("Meter row", "meters", true)
   ImGui.Separator(ctx)
   ImGui.TextDisabled(ctx, "MIDI")
   check("Pickup (soft takeover) for absolute knobs", "pickup", true)
@@ -582,31 +583,37 @@ local function header(c, F, s, width)
   ImGui.SetCursorScreenPos(ctx, x + 12 * s, y)
   ImGui.PushFont(ctx, F.t)
   local title = c.glob and "GLOBAL BOARD" or BB.track_name(c.tr)
-  ImGui.Text(ctx, BBD.fit(ImGui, ctx, title, width * 0.40))
+  -- narrow window: the buttons go on their own line
+  local stacked = width < 640 * s
+  ImGui.Text(ctx, BBD.fit(ImGui, ctx, title, stacked and width - 16 * s or width - 420 * s))
   ImGui.PopFont(ctx)
 
   -- right side: A B | TRACK GLOBAL | Board | Settings
-  local bw = 30 * s
-  local tw = 64 * s
-  local mw = 60 * s
+  local k = math.min(1, width / (384 * s))      -- narrow docker: narrower buttons
+  local bw = 30 * s * k
+  local tw = 64 * s * k
+  local mw = 60 * s * k
   local total = bw * 2 + tw * 2 + mw + 58 * s + 26 * s + 6 * 8 * s
-  ImGui.SameLine(ctx, math.max(0, width - total))
+  if not stacked then ImGui.SameLine(ctx, math.max(0, width - total)) end
   if seg_button("A", c.page == "A", bw) then later(function() if c.page ~= "A" then BB.toggle_page() end end) end
   ImGui.SameLine(ctx, 0, 2 * s)
   if seg_button("B", c.page == "B", bw) then later(function() if c.page ~= "B" then BB.toggle_page() end end) end
-  ImGui.SameLine(ctx, 0, 10 * s)
+  ImGui.SameLine(ctx, 0, 10 * s * k)
   local touched = r.GetLastTouchedTrack() ~= nil
   if seg_button("TRACK", not c.glob, tw, touched) then
     later(function() BB.set("force_global", "0") end)
   end
   ImGui.SameLine(ctx, 0, 2 * s)
   if seg_button("GLOBAL", c.glob, tw) then later(function() BB.set("force_global", "1") end) end
-  ImGui.SameLine(ctx, 0, 10 * s)
-  local mon = BB.flag("meters", true)
-  if seg_button("Meters", mon, mw) then later(function() BB.set_flag("meters", not mon) end) end
-  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Shows / hides the meter row") end
-  ImGui.SameLine(ctx, 0, 10 * s)
-  if ImGui.Button(ctx, "Board", 58 * s, 0) then want_board = true end
+  ImGui.SameLine(ctx, 0, 10 * s * k)
+  if seg_button("Blocks", arrange, mw) then
+    if arrange then arrange = false else want_blocks = true end
+  end
+  if ImGui.IsItemHovered(ctx) then
+    ImGui.SetTooltip(ctx, arrange and "Back to the board" or "Show, hide and arrange the blocks of 4")
+  end
+  ImGui.SameLine(ctx, 0, 10 * s * k)
+  if ImGui.Button(ctx, "Board", 58 * s * k, 0) then want_board = true end
   ImGui.SameLine(ctx, 0, 4 * s)
   if ImGui.Button(ctx, "...", 26 * s, 0) then want_settings = true end
   if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Settings") end
@@ -614,7 +621,9 @@ local function header(c, F, s, width)
   -- status line
   ImGui.PushFont(ctx, F.s)
   local status
-  if r.time_precise() - message_t < 4 and message then
+  if arrange then
+    status = "Drag a block to move it, drop it on another one to swap them"
+  elseif r.time_precise() - message_t < 4 and message then
     status = message
   elseif BB.rt("waiting") and r.time_precise() - (tonumber(BB.rt("last_t")) or 0) < 1.5 then
     status = BB.rt("waiting") .. ": move the control past the current value to pick it up"
@@ -722,81 +731,134 @@ local function meter_widget(c, n, sl, x, y, w, h, F, s)
   end
 end
 
----------------------------------------------------------------- sizes of the two layouts
-local CW, CW_MIN, GAP, GGAP = 84, 62, 6, 14
--- width of the board (at 100 %) with cells of cw
-local function board_width(cw)
-  if not is_wide() then return 8 * cw + 7 * GAP + GGAP end
-  local packs = BB.flag("meters", true) and 4 or 3
-  return packs * (4 * cw + 3 * GAP) + (packs - 1) * (GAP + GGAP)
-end
-
--- wide layout in a docker: narrower cells, then a smaller size, so that the board fits
-local function fit(pct, dock_w)
-  if not is_wide() or not dock_w then return pct, CW end
-  local best
-  for _, p in ipairs({ 200, 150, 125, 100, 75 }) do
-    if p <= pct then
-      local free = dock_w / (p / 100) - 20
-      best = p
-      if free >= board_width(CW_MIN) then break end
-    end
-  end
-  best = best or pct
-  local free = dock_w / (best / 100) - 20
-  return best, BB.clamp(CW - (board_width(CW) - free) / (board_width(1) - board_width(0)), CW_MIN, CW)
-end
-
-local function board_wide(c, F, s, cw0)
-  local cw, h, gap, ggap = math.floor(cw0 * s), 112 * s, GAP * s, GGAP * s
+local function board(c, F, s, cw0)
+  local cw, gap = math.floor(cw0 * s), BBK.GAP * s
   local x0, y0 = ImGui.GetCursorScreenPos(ctx)
   local lastk, lastn = BB.last()
-  local pack = 4 * cw + 4 * gap + ggap
-  -- cell i (1-4) of the line (0-1) of a pack (0-3)
-  local function pos(p, i, line) return x0 + p * pack + (i - 1) * (cw + gap), y0 + line * (h + gap) end
-  for n = 1, 16 do
-    local x, y = pos(((n - 1) % 8) // 4, (n - 1) % 4 + 1, (n - 1) // 8)
-    slot_widget(c, "K", n, x, y, cw, h, F, s, lastk, lastn)
+  local at, w, h = BBK.place(cw, s)
+  if h == 0 then
+    ImGui.TextColored(ctx, C.dim, "All the blocks are hidden.")
+    if ImGui.Button(ctx, "Show all") then later(BBK.show_all) end
+    ImGui.Dummy(ctx, w, 1)
+    return
   end
-  for n = 1, 8 do
-    local x, y = pos(2, (n - 1) % 4 + 1, (n - 1) // 4)
-    slot_widget(c, "S", n, x, y, cw, h, F, s, lastk, lastn)
-  end
-  if BB.flag("meters", true) then
-    for _, cell in ipairs(BBM.layout(c.board.M, true)) do
-      local x, y = pos(3, (cell.n - 1) % 4 + 1, (cell.n - 1) // 4)
-      local cols, lines = math.min(cell.w, 4), cell.w > 4 and 2 or 1
-      meter_widget(c, cell.n, cell.sl, x, y, cols * cw + (cols - 1) * gap, lines * h + (lines - 1) * gap, F, s)
+  for _, b in ipairs(BBK.LIST) do
+    local p = at[b.id]
+    if p and b.kind ~= "M" then
+      for i = 1, 4 do
+        slot_widget(c, b.kind, b.from + i, x0 + p.x + (i - 1) * (cw + gap), y0 + p.y, cw, p.h, F, s, lastk, lastn)
+      end
     end
   end
-  ImGui.SetCursorScreenPos(ctx, x0, y0 + 2 * h + gap + 4 * s)
-  ImGui.Dummy(ctx, board_width(cw0) * s, 1)
+  for _, cell in ipairs(BBM.layout(c.board.M, BBK.meter_mode())) do
+    local a = at[cell.n > 4 and "M2" or "M1"]
+    if a then
+      local last = cell.n + cell.w - 1
+      local b = at[last > 4 and "M2" or "M1"]
+      local x1, x2 = a.x + ((cell.n - 1) % 4) * (cw + gap), b.x + ((last - 1) % 4) * (cw + gap) + cw
+      meter_widget(c, cell.n, cell.sl, x0 + x1, y0 + a.y, x2 - x1, b.y + b.h - a.y, F, s)
+    end
+  end
+  ImGui.SetCursorScreenPos(ctx, x0, y0 + h + 4 * s)
+  ImGui.Dummy(ctx, w, 1)
 end
 
-local function board(c, F, s)
-  local cw, kh, sh, gap, ggap = 84 * s, 112 * s, 96 * s, 6 * s, 14 * s
+---------------------------------------------------------------- blocks: menu and grid
+local function blocks_popup()
+  if want_blocks then ImGui.OpenPopup(ctx, "blocks") want_blocks = false end
+  if not ImGui.BeginPopup(ctx, "blocks") then return end
+  local P = BBK.get()
+  ImGui.TextDisabled(ctx, "Blocks shown")
+  for i, b in ipairs(BBK.LIST) do
+    local ch, v = ImGui.Checkbox(ctx, b.name .. "   " .. b.sub .. "##b" .. i, P[b.id].on)
+    if ch then later(function() BBK.show(b.id, v) end) end
+  end
+  if ImGui.MenuItem(ctx, "Show all") then later(BBK.show_all) end
+  ImGui.Separator(ctx)
+  ImGui.TextDisabled(ctx, "Ready-made layouts")
+  for i, pr in ipairs(BBK.PRESETS) do
+    if ImGui.MenuItem(ctx, pr[1] .. "##p" .. i) then later(function() BBK.preset(i) end) end
+  end
+  ImGui.Separator(ctx)
+  if ImGui.MenuItem(ctx, "Arrange blocks...") then arrange = true end
+  ImGui.EndPopup(ctx)
+end
+
+local drag = nil     -- { id, dx, dy, eye } block held in the grid
+local function arrange_view(F, s)
+  for i, pr in ipairs(BBK.PRESETS) do
+    if i > 1 then ImGui.SameLine(ctx, 0, 4 * s) end
+    if ImGui.Button(ctx, pr[1] .. "##a" .. i) then later(function() BBK.preset(i) end) end
+  end
+  ImGui.SameLine(ctx, 0, 14 * s)
+  if ImGui.Button(ctx, "Show all") then later(BBK.show_all) end
+  ImGui.SameLine(ctx, 0, 4 * s)
+  if seg_button("Done", true, 56 * s) then later(function() arrange = false end) end
+  ImGui.Dummy(ctx, 1, 4 * s)
+
+  local P = BBK.get()
+  local nx, ny = BBK.extent(P)
+  nx, ny = math.min(nx + 1, BBK.MAX), math.min(ny + 1, BBK.MAX)     -- one free column and line
+  local tw, th, g = 132 * s, 46 * s, 6 * s
   local x0, y0 = ImGui.GetCursorScreenPos(ctx)
-  local lastk, lastn = BB.last()
-  local function col_x(i) return x0 + (i - 1) * (cw + gap) + (i > 4 and ggap or 0) end
-  if BB.flag("meters", true) then
-    local mh = 104 * s
-    for _, cell in ipairs(BBM.layout(c.board.M)) do
-      local x1 = col_x(cell.n)
-      meter_widget(c, cell.n, cell.sl, x1, y0, col_x(cell.n + cell.w - 1) + cw - x1, mh, F, s)
-    end
-    y0 = y0 + mh + 10 * s
+  local dl = ImGui.GetWindowDrawList(ctx)
+  local mx, my = ImGui.GetMousePos(ctx)
+  local cx, cy = math.floor((mx - x0) / (tw + g)) + 1, math.floor((my - y0) / (th + g)) + 1
+  local inside = mx >= x0 and my >= y0 and cx <= nx and cy <= ny
+  local acc = BBD.accent()
+
+  local function tile(b, p, x, y, ghost)
+    local on = p.on
+    ImGui.DrawList_AddRectFilled(dl, x, y, x + tw, y + th, ghost and BBD.lighten(C.cell, 24) or on and C.cell or C.cell_empty, 6 * s)
+    ImGui.DrawList_AddRect(dl, x, y, x + tw, y + th, ghost and acc or on and C.border or C.border_dim, 6 * s, 0, 1)
+    ImGui.DrawList_AddRectFilled(dl, x, y + 6 * s, x + 3 * s, y + th - 6 * s, on and acc or C.dimmer, 1)
+    ImGui.DrawList_AddText(dl, x + 11 * s, y + 6 * s, on and C.text or C.dimmer, b.name)
+    ImGui.PushFont(ctx, F.s)
+    ImGui.DrawList_AddText(dl, x + 11 * s, y + 25 * s, on and C.dim or C.dimmer, on and b.sub or "hidden")
+    ImGui.PopFont(ctx)
+    -- show / hide switch
+    local ex, ey = x + tw - 30 * s, y + th - 19 * s
+    ImGui.DrawList_AddRectFilled(dl, ex, ey, ex + 22 * s, ey + 11 * s, on and acc or C.led_off, 5.5 * s)
+    ImGui.DrawList_AddCircleFilled(dl, ex + (on and 16.5 or 5.5) * s, ey + 5.5 * s, 4 * s, on and C.knob_edge or C.dim, 16)
   end
-  for row = 0, 1 do
-    for i = 1, 8 do
-      slot_widget(c, "K", row * 8 + i, col_x(i), y0 + row * (kh + gap), cw, kh, F, s, lastk, lastn)
+
+  -- free places
+  for yy = 1, ny do
+    for xx = 1, nx do
+      local x, y = x0 + (xx - 1) * (tw + g), y0 + (yy - 1) * (th + g)
+      local target = drag and not drag.eye and inside and cx == xx and cy == yy
+      ImGui.DrawList_AddRect(dl, x, y, x + tw, y + th, target and acc or C.border_dim, 6 * s, 0, target and 2 or 1)
     end
   end
-  local ys = y0 + 2 * (kh + gap) + 8 * s
-  for i = 1, 8 do slot_widget(c, "S", i, col_x(i), ys, cw, sh, F, s, lastk, lastn) end
-  local wtot = 8 * cw + 7 * gap + ggap
-  ImGui.SetCursorScreenPos(ctx, x0, ys + sh + 4 * s)
-  ImGui.Dummy(ctx, wtot, 1)
-  return wtot
+  for _, b in ipairs(BBK.LIST) do
+    local p = P[b.id]
+    local x, y = x0 + (p.x - 1) * (tw + g), y0 + (p.y - 1) * (th + g)
+    ImGui.SetCursorScreenPos(ctx, x, y)
+    ImGui.InvisibleButton(ctx, "##blk" .. b.id, tw, th)
+    local eye = mx >= x + tw - 36 * s and my >= y + th - 24 * s
+    if ImGui.IsItemHovered(ctx) and not drag then
+      ImGui.SetTooltip(ctx, eye and (p.on and "Hide this block" or "Show this block") or "Drag to move")
+    end
+    if ImGui.IsItemActivated(ctx) then drag = { id = b.id, dx = mx - x, dy = my - y, eye = eye } end
+    if ImGui.IsItemDeactivated(ctx) and drag and drag.id == b.id then
+      local d = drag
+      if d.eye then
+        if eye and mx <= x + tw and my <= y + th then later(function() BBK.show(b.id, not p.on) end) end
+      elseif inside then later(function() BBK.move(b.id, cx, cy) end) end
+      drag = nil
+    end
+    if not (drag and drag.id == b.id and not drag.eye) then tile(b, p, x, y) end
+  end
+  if drag and not drag.eye then
+    local t = inside and BBK.at(P, cx, cy)
+    if t and t ~= drag.id then
+      local x, y = x0 + (cx - 1) * (tw + g), y0 + (cy - 1) * (th + g)
+      ImGui.DrawList_AddRect(dl, x, y, x + tw, y + th, acc, 6 * s, 0, 2)
+    end
+    tile(BBK.BY[drag.id], P[drag.id], mx - drag.dx, my - drag.dy, true)
+  end
+  ImGui.SetCursorScreenPos(ctx, x0, y0 + ny * (th + g))
+  ImGui.Dummy(ctx, nx * (tw + g) - g, 1)
 end
 
 ---------------------------------------------------------------- loop
@@ -804,7 +866,7 @@ local dock_w = nil
 local function frame()
   local c = BB.tick("main")
   poll_pick()
-  local pct, cw = fit(scale_pct(), is_docked and dock_w or nil)
+  local pct, cw = BBK.fit(scale_pct(), SIZES, is_docked and dock_w or nil)
   local s, F = pct / 100, FONTS[pct]
   local acc = BBD.accent()
 
@@ -836,15 +898,17 @@ local function frame()
       r.SetExtState(DOCK_SEC, DOCK_KEY, d and tostring(ImGui.GetWindowDockID(ctx)) or "0", true)
     end
     dock_w = d and ImGui.GetWindowWidth(ctx) or nil
-    local width = board_width(cw) * s
+    local width = math.max(BBK.width(cw), 400) * s
+    if d then width = math.min(width, math.max(dock_w - 20 * s, 200 * s)) end
     header(c, F, s, width)
     ImGui.Dummy(ctx, 1, 2 * s)
-    if is_wide() then board_wide(c, F, s, cw) else board(c, F, s) end
+    if arrange then arrange_view(F, s) else drag = nil board(c, F, s, cw) end
     if want_menu then ImGui.OpenPopup(ctx, "slotmenu") want_menu = false end
     if menu_slot then slot_menu(c) end
     meter_menu(c)
     input_popup()
     settings_popup()
+    blocks_popup()
     board_popup(c)
     ImGui.End(ctx)
   end
