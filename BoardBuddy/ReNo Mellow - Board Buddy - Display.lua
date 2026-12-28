@@ -6,12 +6,14 @@
 -- Click on A / B: page | Click on TRK / GLB: track or global board
 -- Click on a mini knob / LED: selects it (the wheel adjusts it; on a switch the wheel presses it)
 -- Double-click on a LED: presses the switch | Double-click elsewhere: Board Buddy window
+-- The meters of the board are shown under the indicators (option "Meters in the Display").
 -- Right-click: menu
 -- Launching the action again closes the Display.
 local r = reaper
 local dir = ({ r.get_action_context() })[2]:match("^(.*[/\\])")
 dofile(dir .. "BB_lib.lua")
 dofile(dir .. "BB_draw.lua")
+dofile(dir .. "BB_meters.lua")
 
 if not r.ImGui_GetBuiltinPath then
   r.MB("This script needs ReaImGui.\nInstall it with ReaPack (ReaTeam Extensions), then restart REAPER.",
@@ -55,6 +57,7 @@ local function init_ctx()
       n = ImGui.CreateFont("sans-serif", math.floor(13 * s + 0.5)),
       s = ImGui.CreateFont("sans-serif", math.floor(10.5 * s + 0.5)),
       t = ImGui.CreateFont("sans-serif", math.floor(16 * s + 0.5), ImGui.FontFlags_Bold),
+      b = ImGui.CreateFont("sans-serif", math.floor(19 * s + 0.5), ImGui.FontFlags_Bold),
     }
     for _, ft in pairs(f) do ImGui.Attach(ctx, ft) end
     FONTS[pct] = f
@@ -99,6 +102,8 @@ local function menu()
   if ImGui.MenuItem(ctx, "Full view (24 indicators)", nil, full) then BB.set("disp_view", full and "compact" or "full") end
   local vert = BB.get("disp_layout", "h") == "v"
   if ImGui.MenuItem(ctx, "Vertical layout", nil, vert) then BB.set("disp_layout", vert and "h" or "v") end
+  local met = BB.flag("disp_meters", true)
+  if ImGui.MenuItem(ctx, "Meters", nil, met) then BB.set_flag("disp_meters", not met) end
   if ImGui.MenuItem(ctx, "Dock in REAPER docker", nil, is_docked) then dock_next = is_docked and 0 or -1 end
   ImGui.Separator(ctx)
   if ImGui.MenuItem(ctx, "Close Display") then quit = true BB.set("disp_wanted", "0") end
@@ -217,6 +222,25 @@ local function draw(c, F, s)
       wtot = math.max(wtot, (lx0 - x0) + 8 * 9 * s + 4 * s)
     end
   end
+
+  -- meters of the board, packed: 8 columns (4 per line in the vertical layout)
+  if BB.flag("disp_meters", true) and BBM.any(c.board.M) then
+    local cols, gap, mh = vert and 4 or 8, 3 * s, 58 * s
+    local cw = (math.max(wtot, (vert and 180 or 360) * s) - (cols - 1) * gap) / cols
+    local col, my = 0, y0 + htot + 6 * s
+    for _, cell in ipairs(BBM.layout(c.board.M)) do
+      if cell.sl then
+        local w = math.min(cell.w, cols)
+        if col + w > cols then col, my = 0, my + mh + gap end
+        local mx = x0 + col * (cw + gap)
+        BBM.draw(ImGui, ctx, dl, F, mx, my, w * cw + (w - 1) * gap, mh, c, cell.sl, s, { mini = true })
+        add_hit(mx, my, mx + w * cw + (w - 1) * gap, my + mh, "meter", "M", cell.n)
+        col = col + w
+      end
+    end
+    wtot = math.max(wtot, cols * cw + (cols - 1) * gap)
+    htot = my + mh - y0
+  end
   ImGui.Dummy(ctx, wtot, htot)
 end
 
@@ -265,6 +289,10 @@ local function frame()
       skip_release = true
       local h = hit()
       if h and h.what == "slot" and h.kind == "S" then press_switch(h.n)
+      elseif h and h.what == "meter" then
+        local sl = BB.slot(c, "M", h.n)
+        local fx = sl and BB.slot_fx(c.ftr, sl)
+        if fx then later(function() r.TrackFX_Show(c.ftr, fx, 3) end) end
       elseif not h then later(function() if not BB.alive("main") then BB.launch("main") end end) end
     elseif released(ImGui.MouseButton_Left) then
       if skip_release then skip_release = false

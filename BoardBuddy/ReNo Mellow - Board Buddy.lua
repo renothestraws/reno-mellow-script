@@ -1,11 +1,12 @@
 -- @description ReNo Mellow - Board Buddy
 -- @author ReNo Mellow
--- @version 1.1
--- @about Pedal board / channel strip par piste au look RM : 16 potards + 8 switches (pages A/B) qui affichent les paramètres de plug-ins choisis, pour la dernière piste touchée ; board global (FX du master, chaîne de monitoring, actions) ; 27 actions isolées (Knob 01-16, Switch 01-08, A/B) pour un contrôleur MIDI ou le clavier ; Display ; contrôle web (BoardBuddy.html) ; boards sauvegardés entre projets (avec ou sans FX chain). Nécessite ReaImGui.
--- @changelog Les boards sauvegardés peuvent être appliqués par Strip Buddy (colonne Board)
+-- @version 1.2
+-- @about Pedal board / channel strip par piste au look RM : 16 potards + 8 switches (pages A/B) qui affichent les paramètres de plug-ins choisis, pour la dernière piste touchée ; rangée d'afficheurs (RMdelta, RMprobe, accordeur, réduction de gain, niveau) ; board global (FX du master, chaîne de monitoring, actions) ; 27 actions isolées (Knob 01-16, Switch 01-08, A/B) pour un contrôleur MIDI ou le clavier ; Display ; contrôle web (BoardBuddy.html) ; boards sauvegardés entre projets (avec ou sans FX chain). Nécessite ReaImGui.
+-- @changelog Rangée d'afficheurs au-dessus des potards : RMdelta, RMprobe (spectre, VU, crêtes), réduction de gain des plug-ins qui la transmettent, RMguitartuner 1.1, niveau de la piste ; aussi dans le Display
 -- @provides
 --   BB_lib.lua
 --   BB_draw.lua
+--   BB_meters.lua
 --   BB_startup.lua
 --   [main] ReNo Mellow - Board Buddy - Display.lua
 --   [webinterface] reaper_www_root/BoardBuddy.html > BoardBuddy.html
@@ -44,6 +45,7 @@ local r = reaper
 local dir = ({ r.get_action_context() })[2]:match("^(.*[/\\])")
 dofile(dir .. "BB_lib.lua")
 dofile(dir .. "BB_draw.lua")
+dofile(dir .. "BB_meters.lua")
 
 if not r.ImGui_GetBuiltinPath then
   r.MB("This script needs ReaImGui.\nInstall it with ReaPack (ReaTeam Extensions), then restart REAPER.",
@@ -91,6 +93,7 @@ local function init_ctx()
       n = ImGui.CreateFont("sans-serif", math.floor(13 * s + 0.5)),
       s = ImGui.CreateFont("sans-serif", math.floor(10.5 * s + 0.5)),
       t = ImGui.CreateFont("sans-serif", math.floor(17 * s + 0.5), ImGui.FontFlags_Bold),
+      b = ImGui.CreateFont("sans-serif", math.floor(30 * s + 0.5), ImGui.FontFlags_Bold),
     }
     for _, ft in pairs(f) do ImGui.Attach(ctx, ft) end
     FONTS[pct] = f
@@ -294,6 +297,70 @@ local function slot_menu(c)
   ImGui.EndPopup(ctx)
 end
 
+---------------------------------------------------------------- meter menu
+local function set_meter(c, n, src) later(function() assign(c, "M", n, BBM.make(c, src), "meter") end) end
+
+local function auto_fill(c)
+  later(function()
+    if not c.glob then r.Undo_BeginBlock() end
+    local added = BBM.auto_fill(c)
+    if added > 0 then BB.save(c) end
+    if not c.glob then r.Undo_EndBlock("Board Buddy: fill the meter row", added > 0 and -1 or 0) end
+    say(added > 0 and (added .. " meter(s) added.") or "Nothing to add: no RMdelta (OUT), RMprobe, tuner or gain reduction found, or no free space.")
+  end)
+end
+
+local meter_n = nil
+local want_meter_menu = false
+local function meter_menu(c)
+  if want_meter_menu then ImGui.OpenPopup(ctx, "metermenu") want_meter_menu = false end
+  if not meter_n or not ImGui.BeginPopup(ctx, "metermenu") then return end
+  local n = meter_n
+  local sl = BB.slot(c, "M", n)
+  ImGui.TextDisabled(ctx, "Meter " .. n .. (c.glob and "  -  global board" or "  -  " .. BB.track_name(c.tr)))
+  ImGui.Separator(ctx)
+  if ImGui.BeginMenu(ctx, "Assign meter") then
+    for i, src in ipairs(BBM.sources(c)) do
+      if ImGui.MenuItem(ctx, src.name .. "##src" .. i) then set_meter(c, n, src) end
+    end
+    ImGui.EndMenu(ctx)
+  end
+  if ImGui.MenuItem(ctx, "Fill the row automatically") then auto_fill(c) end
+  if sl then
+    ImGui.Separator(ctx)
+    local styles = BBM.STYLES[sl.mk]
+    if styles and ImGui.BeginMenu(ctx, "Style") then
+      for _, st in ipairs(styles) do
+        if ImGui.MenuItem(ctx, st[2], nil, sl.st == st[1]) then
+          later(function() modify(c, "M", n, function(x)
+            if x.w == BBM.def_width(x.mk, x.st) then x.w = BBM.def_width(x.mk, st[1]) end
+            x.st = st[1]
+          end, "meter style") end)
+        end
+      end
+      ImGui.EndMenu(ctx)
+    end
+    if ImGui.BeginMenu(ctx, "Width") then
+      for _, w in ipairs({ 1, 2, 3, 4, 6, 8 }) do
+        if n + w - 1 <= BBM.N and ImGui.MenuItem(ctx, w .. (w > 1 and " columns" or " column"), nil, sl.w == w) then
+          later(function() modify(c, "M", n, function(x) x.w = w end, "meter width") end)
+        end
+      end
+      ImGui.EndMenu(ctx)
+    end
+    if ImGui.MenuItem(ctx, "Rename...") then
+      ask("Label of meter " .. n .. " (empty = automatic)", { { "Label", sl.lab or "" } },
+        function(v) modify(c, "M", n, function(x) x.lab = v[1] ~= "" and v[1] or nil end, "rename") end)
+    end
+    local fx = BB.slot_fx(c.ftr, sl)
+    if fx and ImGui.MenuItem(ctx, "Show FX") then later(function() r.TrackFX_Show(c.ftr, fx, 3) end) end
+    if ImGui.MenuItem(ctx, "Clear meter") then later(function() assign(c, "M", n, nil, "clear") end) end
+  end
+  ImGui.Separator(ctx)
+  if ImGui.MenuItem(ctx, "Hide the meter row") then BB.set_flag("meters", false) end
+  ImGui.EndPopup(ctx)
+end
+
 ---------------------------------------------------------------- popups
 local function input_popup()
   if want_input then ImGui.OpenPopup(ctx, "inputpop") want_input = false end
@@ -355,6 +422,7 @@ local function settings_popup()
   end
   combo("Colour", "color", { { "green", "Green" }, { "orange", "Orange" } }, "green")
   combo("Size", "size", { { "75", "75 %" }, { "100", "100 %" }, { "125", "125 %" }, { "150", "150 %" }, { "200", "200 %" } }, "100")
+  check("Meter row", "meters", true)
   ImGui.Separator(ctx)
   ImGui.TextDisabled(ctx, "MIDI")
   check("Pickup (soft takeover) for absolute knobs", "pickup", true)
@@ -364,6 +432,7 @@ local function settings_popup()
   ImGui.TextDisabled(ctx, "Display")
   combo("View", "disp_view", { { "full", "Full (24 indicators)" }, { "compact", "Compact (last control)" } }, "full")
   combo("Layout", "disp_layout", { { "h", "Horizontal" }, { "v", "Vertical" } }, "h")
+  check("Meters in the Display", "disp_meters", true)
   check("Reopen the Display when REAPER starts", "disp_startup", true)
   if ImGui.Button(ctx, BB.alive("display") and "Close Display" or "Open Display") then
     later(function() BB.launch("display") end)
@@ -456,9 +525,17 @@ local function board_popup(c)
       if not c.glob then r.Undo_EndBlock("Board Buddy: clear page", -1) end
     end)
   end
-  if ImGui.MenuItem(ctx, "Clear board (A and B)") then
+  if ImGui.MenuItem(ctx, "Clear the meter row", nil, false, BBM.any(c.board.M)) then
     later(function()
-      if r.MB("Clear the whole board (pages A and B)?", "Board Buddy", 1) ~= 1 then return end
+      if not c.glob then r.Undo_BeginBlock() end
+      c.board.M = {}
+      BB.save(c)
+      if not c.glob then r.Undo_EndBlock("Board Buddy: clear the meter row", -1) end
+    end)
+  end
+  if ImGui.MenuItem(ctx, "Clear board (A, B and meters)") then
+    later(function()
+      if r.MB("Clear the whole board (pages A and B, meters)?", "Board Buddy", 1) ~= 1 then return end
       if not c.glob then r.Undo_BeginBlock() end
       c.board = BB.new_board()
       BB.save(c)
@@ -492,13 +569,14 @@ local function header(c, F, s, width)
   ImGui.SetCursorScreenPos(ctx, x + 12 * s, y)
   ImGui.PushFont(ctx, F.t)
   local title = c.glob and "GLOBAL BOARD" or BB.track_name(c.tr)
-  ImGui.Text(ctx, BBD.fit(ImGui, ctx, title, width * 0.42))
+  ImGui.Text(ctx, BBD.fit(ImGui, ctx, title, width * 0.40))
   ImGui.PopFont(ctx)
 
   -- right side: A B | TRACK GLOBAL | Board | Settings
   local bw = 30 * s
   local tw = 64 * s
-  local total = bw * 2 + tw * 2 + 58 * s + 26 * s + 5 * 8 * s
+  local mw = 60 * s
+  local total = bw * 2 + tw * 2 + mw + 58 * s + 26 * s + 6 * 8 * s
   ImGui.SameLine(ctx, math.max(0, width - total))
   if seg_button("A", c.page == "A", bw) then later(function() if c.page ~= "A" then BB.toggle_page() end end) end
   ImGui.SameLine(ctx, 0, 2 * s)
@@ -510,6 +588,10 @@ local function header(c, F, s, width)
   end
   ImGui.SameLine(ctx, 0, 2 * s)
   if seg_button("GLOBAL", c.glob, tw) then later(function() BB.set("force_global", "1") end) end
+  ImGui.SameLine(ctx, 0, 10 * s)
+  local mon = BB.flag("meters", true)
+  if seg_button("Meters", mon, mw) then later(function() BB.set_flag("meters", not mon) end) end
+  if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Shows / hides the meter row") end
   ImGui.SameLine(ctx, 0, 10 * s)
   if ImGui.Button(ctx, "Board", 58 * s, 0) then want_board = true end
   ImGui.SameLine(ctx, 0, 4 * s)
@@ -606,11 +688,40 @@ local function slot_widget(c, kind, n, x, y, w, h, F, s, lastk, lastn)
     { hover = hover, active = active, glob = c.glob, last = (lastk == kind and lastn == n) })
 end
 
+local function meter_widget(c, n, sl, x, y, w, h, F, s)
+  ImGui.SetCursorScreenPos(ctx, x, y)
+  ImGui.InvisibleButton(ctx, "##M" .. n, w, h)
+  local hover = ImGui.IsItemHovered(ctx)
+  local dbl = hover and ImGui.IsMouseDoubleClicked(ctx, ImGui.MouseButton_Left)
+  if hover and ImGui.IsMouseClicked(ctx, ImGui.MouseButton_Right) then meter_n = n want_meter_menu = true end
+  local D = BBM.draw(ImGui, ctx, ImGui.GetWindowDrawList(ctx), F, x, y, w, h, c, sl, s, { hover = hover })
+  if not sl then
+    if dbl then
+      local src = BBM.unused(c)[1]
+      if src then set_meter(c, n, src)
+      else say("Nothing more to show here: right-click for the full list.") end
+    end
+    if hover then ImGui.SetTooltip(ctx, "Right-click: assign a meter\nDouble-click: next meter found on this track") end
+  elseif hover then
+    if dbl and D and D.fx then later(function() r.TrackFX_Show(c.ftr, D.fx, 3) end) end
+    ImGui.SetTooltip(ctx, (sl.mk == "trk" and "Track level" or (sl.fxn or "")) .. "\nRight-click: style, width..."
+      .. (sl.mk ~= "trk" and "   Double-click: show the plug-in" or ""))
+  end
+end
+
 local function board(c, F, s)
   local cw, kh, sh, gap, ggap = 84 * s, 112 * s, 96 * s, 6 * s, 14 * s
   local x0, y0 = ImGui.GetCursorScreenPos(ctx)
   local lastk, lastn = BB.last()
   local function col_x(i) return x0 + (i - 1) * (cw + gap) + (i > 4 and ggap or 0) end
+  if BB.flag("meters", true) then
+    local mh = 104 * s
+    for _, cell in ipairs(BBM.layout(c.board.M)) do
+      local x1 = col_x(cell.n)
+      meter_widget(c, cell.n, cell.sl, x1, y0, col_x(cell.n + cell.w - 1) + cw - x1, mh, F, s)
+    end
+    y0 = y0 + mh + 10 * s
+  end
   for row = 0, 1 do
     for i = 1, 8 do
       slot_widget(c, "K", row * 8 + i, col_x(i), y0 + row * (kh + gap), cw, kh, F, s, lastk, lastn)
@@ -665,6 +776,7 @@ local function frame()
     board(c, F, s)
     if want_menu then ImGui.OpenPopup(ctx, "slotmenu") want_menu = false end
     if menu_slot then slot_menu(c) end
+    meter_menu(c)
     input_popup()
     settings_popup()
     board_popup(c)
