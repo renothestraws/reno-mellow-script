@@ -1,8 +1,8 @@
 -- @description Strip Buddy (track presets window)
 -- @author ReNo Mellow
--- @version 1.33
+-- @version 1.34
 -- @about Fenêtre à 2 onglets : appliquer ses « strips » favoris aux pistes sélectionnées (nom, tag, couleur, icône, layout, entrée / record output, sorties, pan mode, metering, FX chain, FX d'entrée, board de Board Buddy, enveloppes, items, normalisation, groupe) et les configurer. Nécessite ReaImGui.
--- @changelog Display docké : il reste dans son docker au redémarrage de REAPER et ne saute plus pendant qu'on le déplace ; l'opacité s'applique aussi docké (mélange avec la couleur du thème)
+-- @changelog Groupes : un seul nom par numéro de groupe, partagé par tous les strips ; choisir un groupe déjà utilisé reprend son nom et ses cases ; la liste affiche les noms (en gris : ceux du projet ouvert) ; copie de sauvegarde des strips à la première ouverture si des noms sont à réunir
 -- @provides
 --   [main] ReNo Mellow - Strip Buddy - Display.lua
 --   [data] Data/toolbar_icons/ReNo_StripBuddy.png > toolbar_icons/ReNo_StripBuddy.png
@@ -148,7 +148,7 @@
 -- ReaImGui check
 --------------------------------------------------------------------------------
 local SCRIPT_TITLE = "ReNo Mellow - Strip Buddy"
-local VERSION = "1.33"
+local VERSION = "1.34"
 
 if not reaper.ImGui_GetBuiltinPath then
   reaper.MB("This script needs the ReaImGui extension.\n\n" ..
@@ -449,6 +449,66 @@ local function save_data(d)
   f:close()
   os.remove(DATA_FILE)
   return os.rename(tmp, DATA_FILE)
+end
+
+--------------------------------------------------------------------------------
+-- Track groups: one name per group number, shared by every strip (data.group_names).
+-- Exported strips still carry the name in group.name (files readable by older versions).
+--------------------------------------------------------------------------------
+local GRP = { names = {} } -- names: ["1"] = "DRUMS" (the table saved in data.group_names)
+
+function GRP.name(id) return id and GRP.names[tostring(id)] or nil end
+
+function GRP.rename(id, nm) GRP.names[tostring(id)] = nonempty(nm) end
+
+-- name of the group in the open project, nil when it has none
+function GRP.project_name(id)
+  local ok, rv, nm = pcall(reaper.GetSetProjectInfo_String, 0, "TRACK_GROUP_NAME:" .. id, "", false)
+  nm = ok and rv and nonempty(nm) or nil
+  if nm and nm:match("^[Gg]roup %d+$") then return nil end
+  return nm
+end
+
+-- text for ImGui labels ("##" would hide the end of the name)
+function GRP.label(nm)
+  while nm:find("##", 1, true) do nm = nm:gsub("##", "# #") end
+  return nm
+end
+
+-- moves the names stored in the strips to the shared list: a name already in the list is
+-- kept, then the first strip wins. Returns the number of names found and the conflicts.
+function GRP.absorb(list)
+  local found, order, lost = 0, {}, {}
+  for _, st in ipairs(list) do
+    local g = type(st) == "table" and st.group
+    if type(g) == "table" and g.name then
+      local nm = nonempty(tostring(g.name))
+      if nm and g.id then
+        found = found + 1
+        local cur = GRP.name(g.id)
+        if not cur then GRP.rename(g.id, nm)
+        elseif cur ~= nm then
+          if not lost[g.id] then lost[g.id] = {}; order[#order + 1] = g.id end
+          lost[g.id][nm] = true
+        end
+      end
+      g.name = nil
+    end
+  end
+  table.sort(order)
+  local txt = {}
+  for _, id in ipairs(order) do txt[#txt + 1] = "Group " .. id .. ' = "' .. GRP.name(id) .. '"' end
+  return found, txt
+end
+
+-- flags of the nearest strip above row i using this group, else of the first one below
+function GRP.flags_near(list, i, id)
+  local function get(st)
+    local g = st.group
+    return g and g.id == id and g.flags and next(g.flags) and g.flags or nil
+  end
+  for j = i - 1, 1, -1 do local f = get(list[j]); if f then return f end end
+  for j = i + 1, #list do local f = get(list[j]); if f then return f end end
 end
 
 --------------------------------------------------------------------------------
@@ -930,8 +990,9 @@ local function apply_strip(s)
   end
 
   -- group name (project setting)
-  if s.group and s.group.id and s.group.name then
-    pcall(reaper.GetSetProjectInfo_String, 0, "TRACK_GROUP_NAME:" .. s.group.id, s.group.name, true)
+  local group_name = s.group and GRP.name(s.group.id)
+  if group_name then
+    pcall(reaper.GetSetProjectInfo_String, 0, "TRACK_GROUP_NAME:" .. s.group.id, group_name, true)
   end
 
   -- create missing envelopes: native toggle action on just those tracks, chunk fallback
@@ -1008,7 +1069,8 @@ local function sum_group(g)
   if not g or not g.id then return "" end
   local c = 0
   for _, on in pairs(g.flags or {}) do if on then c = c + 1 end end
-  return "Group " .. g.id .. (g.name and (" \"" .. g.name .. "\"") or "") .. " (" .. c .. " flags)"
+  local nm = GRP.name(g.id)
+  return "Group " .. g.id .. (nm and (" \"" .. GRP.label(nm) .. "\"") or "") .. " (" .. c .. " flags)"
 end
 
 local REC_OPTS = rec_input_options()
@@ -1047,6 +1109,8 @@ local data, first_run = load_data()
 local strips = data.strips
 data.folders = data.folders or {}
 local folders = data.folders
+if type(data.group_names) ~= "table" then data.group_names = {} end
+GRP.names = data.group_names
 local sel_folder = reaper.GetExtState(EXT, "folder")
 if sel_folder == "" then sel_folder = "__all" end
 local open_fnew, fnew_buf = false, ""
@@ -1211,6 +1275,36 @@ end
 local function set_status(msg, kind)
   status = msg or ""
   status_col = (kind == "err" and 0xFF6060FF) or (kind == "warn" and 0xFFB040FF) or 0x70D070FF
+end
+
+-- 1.34 : the group names saved strip by strip become one name per group number.
+-- The strips file is copied first.
+do
+  local todo = false
+  for _, s in ipairs(strips) do if s.group and s.group.name then todo = true break end end
+  if todo then
+    local bk_name = "strips_before_1.34_" .. os.date("%Y%m%d-%H%M%S") .. ".lua"
+    local saved = false
+    local f = io.open(DATA_FILE, "rb")
+    if f then
+      local txt = f:read("a"); f:close()
+      local g = io.open(DATA_DIR .. "/" .. bk_name, "wb")
+      if g then saved = g:write(txt) ~= nil; saved = g:close() and saved end
+    end
+    if saved then
+      local _, merged = GRP.absorb(strips)
+      dirty = true
+      if #merged > 0 then
+        set_status("Group names merged, one per group: " .. table.concat(merged, ", ") .. ". Backup: " .. bk_name, "warn")
+      end
+    else -- nothing is written: the names stay in the strips and the next start tries again
+      for _, s in ipairs(strips) do
+        local g = s.group
+        if g and g.id and g.name and not GRP.name(g.id) then GRP.rename(g.id, g.name) end
+      end
+      set_status("Group names not merged yet: the backup of your strips could not be written.", "err")
+    end
+  end
 end
 
 local function mark() dirty = true end
@@ -1960,21 +2054,35 @@ local function draw_row(i, s)
   if cell_popup_button("grp", sum_group(s.group)) then
     local g = s.group
     ImGui.SetNextItemWidth(ctx, 140)
-    if ImGui.BeginCombo(ctx, "Group", g and ("Group " .. g.id) or "(ignore)", ImGui.ComboFlags_HeightLarge) then
+    local function label(id)
+      local nm = GRP.name(id)
+      return "Group " .. id .. (nm and (" - " .. GRP.label(nm)) or "")
+    end
+    if ImGui.BeginCombo(ctx, "Group", g and label(g.id) or "(ignore)", ImGui.ComboFlags_HeightLarge) then
       if ImGui.Selectable(ctx, "(ignore)", g == nil) then s.group = nil; mark() end
       for id = 1, MAX_GROUPS do
-        if ImGui.Selectable(ctx, "Group " .. id, g and g.id == id) then
-          if g then g.id = id else s.group = { id = id, flags = copy(DEFAULT_GROUP_FLAGS) } end
+        local txt = label(id)
+        local pn = not GRP.name(id) and GRP.project_name(id) -- name of the open project only: greyed, not saved
+        if pn then
+          txt = txt .. " - " .. GRP.label(pn) .. " (project)"
+          ImGui.PushStyleColor(ctx, ImGui.Col_Text, 0x909090FF)
+        end
+        if ImGui.Selectable(ctx, txt .. "##g" .. id, g ~= nil and g.id == id) and not (g and g.id == id) then
+          -- group already used by another strip: same flags to start with
+          local near = GRP.flags_near(strips, i, id)
+          s.group = { id = id, flags = copy(near or (g and g.flags) or DEFAULT_GROUP_FLAGS) }
           mark()
         end
+        if pn then ImGui.PopStyleColor(ctx) end
       end
       ImGui.EndCombo(ctx)
     end
     g = s.group
     if g then
       ImGui.SetNextItemWidth(ctx, 200)
-      local rvn, nm = ImGui.InputTextWithHint(ctx, "Group name", "keep current", g.name or "")
-      if rvn then g.name = nonempty(nm); mark() end
+      local rvn, nm = ImGui.InputTextWithHint(ctx, "Group name##gname" .. g.id, "keep current", GRP.name(g.id) or "")
+      if rvn then GRP.rename(g.id, nm); mark() end
+      ImGui.TextDisabled(ctx, "One name per group, shared by all the strips.")
       ImGui.Separator(ctx)
       g.flags = g.flags or {}
       for _, row in ipairs(GROUP_FLAGS) do
@@ -2042,6 +2150,7 @@ local function export_strips(scope, scope_name)
     if in_scope then
       local c = copy(st)
       if not known then c.folder = nil end
+      if c.group then c.group.name = GRP.name(c.group.id) end
       out.strips[#out.strips + 1] = c
     end
   end
@@ -2094,7 +2203,9 @@ local function do_import(mode)
   if mode == "replace" then
     for i = #strips, 1, -1 do strips[i] = nil end
     for i = #folders, 1, -1 do folders[i] = nil end
+    for k in pairs(GRP.names) do GRP.names[k] = nil end -- the group names come from the file
   end
+  GRP.absorb(d.strips) -- "add": the names already there are kept
   local map = {}
   for _, f in ipairs(d.folders) do
     if f.id and f.name then
