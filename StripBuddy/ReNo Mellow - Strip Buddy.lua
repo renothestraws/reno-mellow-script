@@ -1,8 +1,8 @@
 -- @description Strip Buddy (track presets window)
 -- @author ReNo Mellow
--- @version 1.34
+-- @version 1.35
 -- @about Fenêtre à 2 onglets : appliquer ses « strips » favoris aux pistes sélectionnées (nom, tag, couleur, icône, layout, entrée / record output, sorties, pan mode, metering, FX chain, FX d'entrée, board de Board Buddy, enveloppes, items, normalisation, groupe) et les configurer. Nécessite ReaImGui.
--- @changelog Groupes : un seul nom par numéro de groupe, partagé par tous les strips ; choisir un groupe déjà utilisé reprend son nom et ses cases ; la liste affiche les noms (en gris : ceux du projet ouvert) ; copie de sauvegarde des strips à la première ouverture si des noms sont à réunir
+-- @changelog Couleur par folder : les strips sans couleur prennent celle de leur folder ; banques de couleurs (folders + strips) à charger et à sauver, avec 6 banques fournies (No colour, ReNo, Pastel, RM Teal, RM Orange, RM Grey) et annulation du dernier chargement
 -- @provides
 --   [main] ReNo Mellow - Strip Buddy - Display.lua
 --   [data] Data/toolbar_icons/ReNo_StripBuddy.png > toolbar_icons/ReNo_StripBuddy.png
@@ -148,7 +148,7 @@
 -- ReaImGui check
 --------------------------------------------------------------------------------
 local SCRIPT_TITLE = "ReNo Mellow - Strip Buddy"
-local VERSION = "1.34"
+local VERSION = "1.35"
 
 if not reaper.ImGui_GetBuiltinPath then
   reaper.MB("This script needs the ReaImGui extension.\n\n" ..
@@ -389,6 +389,33 @@ end
 local function text_on(c)
   local r, g, b = rgb_split(c)
   return (0.299 * r + 0.587 * g + 0.114 * b) > 150 and 0x000000FF or 0xFFFFFFFF
+end
+
+--------------------------------------------------------------------------------
+-- Folder colours: a strip without its own colour takes the colour of its folder.
+-- Colour banks: see "Colour banks" below. (one table: Lua allows 200 locals per level)
+--------------------------------------------------------------------------------
+local COL = { folders = {} } -- COL.folders: the folder list, set when the data is loaded
+
+function COL.folder_color(s)
+  if not s.folder then return nil end
+  for _, f in ipairs(COL.folders) do if f.id == s.folder then return f.color end end
+end
+
+-- colour really used by a strip: its own one first, else the one of its folder
+function COL.of(s) return s.color or COL.folder_color(s) end
+
+function COL.is_dark(c)
+  local r, g, b = rgb_split(c)
+  return 0.299 * r + 0.587 * g + 0.114 * b < 45
+end
+
+-- same strip with its real colour, for apply_strip (the saved strip is not changed)
+function COL.resolved(s)
+  local o = {}
+  for k, v in pairs(s) do o[k] = v end
+  o.color = COL.of(s)
+  return o
 end
 
 --------------------------------------------------------------------------------
@@ -1081,7 +1108,8 @@ local function describe(s)
   add("Track name", s.track_name)
   add("Tag", s.tag and ("[" .. s.tag .. "]"))
   add("Tag 2", s.tag2 and ("[" .. s.tag2 .. "]"))
-  add("Colour", s.color and string.format("#%06X", s.color))
+  local col = COL.of(s)
+  add("Colour", col and (string.format("#%06X", col) .. (s.color and "" or " (from the folder)")))
   add("Icon", s.icon and basename(s.icon))
   add("Layout", sum_layout(s.layout))
   add("Record input", s.recout and rec_out_label(s.recout) or (s.recinput and rec_input_label(s.recinput, REC_OPTS)))
@@ -1109,6 +1137,7 @@ local data, first_run = load_data()
 local strips = data.strips
 data.folders = data.folders or {}
 local folders = data.folders
+COL.folders = folders
 if type(data.group_names) ~= "table" then data.group_names = {} end
 GRP.names = data.group_names
 local sel_folder = reaper.GetExtState(EXT, "folder")
@@ -1334,7 +1363,7 @@ local function do_apply(i)
   local s = strips[i]
   if not s then return end
   if not nonempty(s.name) then set_status("This strip has no name. Give it one in the Setup tab.", "err") return end
-  local ok, msg, w = apply_strip(s)
+  local ok, msg, w = apply_strip(COL.resolved(s))
   set_status(msg, (not ok and "err") or (w and "warn") or "ok")
 end
 
@@ -1343,10 +1372,10 @@ end
 local function do_apply_color_tags(i)
   local s = strips[i]
   if not s then return end
-  if not (s.color or s.tag or s.tag2 or s.icon) then
+  if not (COL.of(s) or s.tag or s.tag2 or s.icon) then
     set_status("This strip has no tag, colour or icon.", "warn") return
   end
-  local part = { name = (s.name or "") .. " (tags, colour and icon)", color = s.color, tag = s.tag, tag2 = s.tag2, icon = s.icon }
+  local part = { name = (s.name or "") .. " (tags, colour and icon)", color = COL.of(s), tag = s.tag, tag2 = s.tag2, icon = s.icon }
   local ok, msg, w = apply_strip(part)
   set_status(msg, (not ok and "err") or (w and "warn") or "ok")
 end
@@ -1415,6 +1444,12 @@ end
 -- one entry of the folder list (also a drop target for strips and folders)
 local function folder_entry(id, label, fidx)
   local n = count_in(id)
+  local fo = fidx and folders[fidx]
+  local open_col = false
+  if fo then
+    open_col = COL.swatch(fo)
+    ImGui.SameLine(ctx, 0, 6)
+  end
   if ImGui.Selectable(ctx, label .. "  (" .. n .. ")##" .. id, sel_folder == id) then select_folder(id) end
   if fidx then
     if ImGui.BeginDragDropSource(ctx) then
@@ -1424,6 +1459,8 @@ local function folder_entry(id, label, fidx)
     end
     if ImGui.BeginPopupContextItem(ctx, "fctx" .. id) then
       if ImGui.MenuItem(ctx, "Rename...") then open_frename, frename_id, frename_buf = true, id, label end
+      if ImGui.MenuItem(ctx, "Colour...") then open_col = true end
+      if ImGui.MenuItem(ctx, "No colour", nil, false, fo.color ~= nil) then fo.color = nil; mark() end
       if ImGui.MenuItem(ctx, "Delete...") then open_fdelete, fdelete_id = true, id end
       ImGui.EndPopup(ctx)
     end
@@ -1448,6 +1485,41 @@ local function folder_entry(id, label, fidx)
       end
     end
     ImGui.EndDragDropTarget(ctx)
+  end
+  if fo then COL.folder_popup(fo, open_col) end
+end
+
+-- small colour square before a folder name; returns true when clicked
+function COL.swatch(fo)
+  local sz = ImGui.GetTextLineHeight(ctx)
+  local clicked = ImGui.InvisibleButton(ctx, "##fsw", sz, sz)
+  local x1, y1 = ImGui.GetItemRectMin(ctx)
+  local x2, y2 = ImGui.GetItemRectMax(ctx)
+  local dl = ImGui.GetWindowDrawList(ctx)
+  if fo.color then
+    ImGui.DrawList_AddRectFilled(dl, x1 + 1, y1 + 1, x2 - 1, y2 - 1, rgba(fo.color), 3)
+  else
+    ImGui.DrawList_AddLine(dl, x1 + 3, y2 - 3, x2 - 3, y1 + 3, 0x808080FF, 1)
+  end
+  local hov = ImGui.IsItemHovered(ctx)
+  ImGui.DrawList_AddRect(dl, x1 + 1, y1 + 1, x2 - 1, y2 - 1, hov and 0xFFFFFFFF or 0x808080FF, 3)
+  if hov then
+    ImGui.SetTooltip(ctx, "Folder colour: used by the strips of this folder that have no colour of their own.\nClick to choose.")
+  end
+  return clicked
+end
+
+function COL.folder_popup(fo, open_now)
+  if open_now then ImGui.OpenPopup(ctx, "fcolour") end
+  if ImGui.BeginPopup(ctx, "fcolour") then
+    ImGui.Text(ctx, "Colour of the folder \"" .. GRP.label(fo.name or "?") .. "\"")
+    ImGui.SetNextItemWidth(ctx, 220)
+    local rv, c = ImGui.ColorPicker3(ctx, "##fpick", fo.color or 0x7F7F7F, ImGui.ColorEditFlags_NoSidePreview)
+    if rv then fo.color = c & 0xFFFFFF; mark() end
+    if ImGui.Button(ctx, "No colour") then fo.color = nil; mark(); ImGui.CloseCurrentPopup(ctx) end
+    ImGui.SameLine(ctx)
+    if ImGui.Button(ctx, "Close") then ImGui.CloseCurrentPopup(ctx) end
+    ImGui.EndPopup(ctx)
   end
 end
 
@@ -1536,11 +1608,13 @@ local function draw_strip_buttons()
     ImGui.PushID(ctx, i)
     if (k - 1) % per_row ~= 0 then ImGui.SameLine(ctx, 0, sp) end
     local pushed = 0
-    if s.color then
-      ImGui.PushStyleColor(ctx, ImGui.Col_Button, rgba(s.color))
-      ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, rgba(shade(s.color, 1.2)))
-      ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, rgba(shade(s.color, 0.8)))
-      ImGui.PushStyleColor(ctx, ImGui.Col_Text, text_on(s.color))
+    local col = COL.of(s)
+    if col then
+      local dark = COL.is_dark(col)
+      ImGui.PushStyleColor(ctx, ImGui.Col_Button, rgba(col))
+      ImGui.PushStyleColor(ctx, ImGui.Col_ButtonHovered, dark and 0x3A3A3AFF or rgba(shade(col, 1.2)))
+      ImGui.PushStyleColor(ctx, ImGui.Col_ButtonActive, dark and 0x555555FF or rgba(shade(col, 0.8)))
+      ImGui.PushStyleColor(ctx, ImGui.Col_Text, text_on(col))
       pushed = 4
     end
     local label = nonempty(s.name) or "(no name)"
@@ -1553,17 +1627,22 @@ local function draw_strip_buttons()
       if ImGui.Button(ctx, "##strip", bw, bh) then do_apply(i) end
       local x1, y1 = ImGui.GetItemRectMin(ctx)
       local dl = ImGui.GetWindowDrawList(ctx)
-      local col = ImGui.GetColor(ctx, ImGui.Col_Text)
+      local tcol = ImGui.GetColor(ctx, ImGui.Col_Text)
       local lh = ImGui.GetTextLineHeight(ctx)
       local y = y1 + math.floor((bh - lh * #lines) / 2)
       for _, ln in ipairs(lines) do
         local w = ImGui.CalcTextSize(ctx, ln)
-        ImGui.DrawList_AddText(dl, x1 + math.floor((bw - w) / 2), y, col, ln)
+        ImGui.DrawList_AddText(dl, x1 + math.floor((bw - w) / 2), y, tcol, ln)
         y = y + lh
       end
     end
     ImGui.PopFont(ctx)
     if pushed > 0 then ImGui.PopStyleColor(ctx, pushed) end
+    if col and COL.is_dark(col) then -- thin outline: a black button stays visible on a dark window
+      local ax, ay = ImGui.GetItemRectMin(ctx)
+      local bx, by = ImGui.GetItemRectMax(ctx)
+      ImGui.DrawList_AddRect(ImGui.GetWindowDrawList(ctx), ax, ay, bx, by, 0x707070FF)
+    end
 
     if ImGui.BeginDragDropSource(ctx) then
       ImGui.SetDragDropPayload(ctx, DND_TYPE, tostring(i))
@@ -1591,6 +1670,8 @@ local function draw_strips_tab()
   if sel_folder ~= FOLDER_ALL and sel_folder ~= FOLDER_NONE and not folder_by_id(sel_folder) then
     sel_folder = FOLDER_ALL
   end
+  COL.bank_button()
+  ImGui.SameLine(ctx)
   ImGui.TextDisabled(ctx, "Click: apply to selected tracks.  Drag: reorder, or drop on a folder to file it.  Right-click: menu.")
   ImGui.Spacing(ctx)
   local _, h = ImGui.GetContentRegionAvail(ctx)
@@ -1800,10 +1881,24 @@ local function draw_row(i, s)
     if rvc then set_color(c) end
     if clear_btn("col") then set_color(nil) end
   else
-    if ImGui.Button(ctx, "Set##col") then set_color(0x7F7F7F) end
+    local fc = COL.folder_color(s) -- the button shows the folder colour in use
+    if fc then
+      ImGui.PushStyleColor(ctx, ImGui.Col_Button, rgba(fc))
+      ImGui.PushStyleColor(ctx, ImGui.Col_Text, text_on(fc))
+    end
+    local hit = ImGui.Button(ctx, "Set##col")
+    if fc then ImGui.PopStyleColor(ctx, 2) end
+    if hit then set_color(fc or 0x7F7F7F) end
   end
-  if is_tag_leader(i) and ImGui.IsItemHovered(ctx) then
-    ImGui.SetTooltip(ctx, "First [" .. s.tag .. "] strip of this folder:\nits colour and icon go to the other [" .. s.tag .. "] strips that have none.")
+  if ImGui.IsItemHovered(ctx) then
+    local tip = {}
+    if not s.color and COL.folder_color(s) then
+      tip[1] = "Colour of the folder. Click to give this strip its own colour."
+    end
+    if is_tag_leader(i) then
+      tip[#tip + 1] = "First [" .. s.tag .. "] strip of this folder:\nits colour and icon go to the other [" .. s.tag .. "] strips that have none."
+    end
+    if #tip > 0 then ImGui.SetTooltip(ctx, table.concat(tip, "\n")) end
   end
 
   -- 5 icon
@@ -2213,7 +2308,7 @@ local function do_import(mode)
       for _, g in ipairs(folders) do if g.name == f.name then found = g.id break end end
       if not found then
         found = "f" .. reaper.genGuid(""):gsub("[{}%-]", ""):sub(1, 12)
-        folders[#folders + 1] = { id = found, name = f.name }
+        folders[#folders + 1] = { id = found, name = f.name, color = math.type(f.color) == "integer" and f.color & 0xFFFFFF or nil }
       end
       map[f.id] = found
     end
@@ -2258,6 +2353,265 @@ local function draw_import_modal()
     ImGui.TextColored(ctx, 0xFFB040FF, "Deletes your current strips and folders.")
     ImGui.Spacing(ctx)
     if ImGui.Button(ctx, "Cancel", 200) then import_data = nil; ImGui.CloseCurrentPopup(ctx) end
+    ImGui.EndPopup(ctx)
+  end
+end
+
+--------------------------------------------------------------------------------
+-- Colour banks (.rncolors files in Data/ReNo_StripBuddy/ColourBanks)
+-- A bank holds the colours of every folder and of the strips coloured one by one,
+-- found again by name. Loading one replaces all the colours, nothing else.
+--------------------------------------------------------------------------------
+COL.DIR = DATA_DIR .. "/ColourBanks"
+COL.EXT = "rncolors"
+COL.BUILTIN = {
+  { name = "No colour", folders = {}, strips = {} },
+  { name = "ReNo", strips = {}, folders = { -- Mix is a near black: pure black can mean "no colour"
+      { name = "Drums", color = 0xD81E1E },
+      { name = "Drum pad", color = 0xE8706A },
+      { name = "Percussion", color = 0xFF8C1A },
+      { name = "Bass", color = 0xFFD91A },
+      { name = "Acoustic guitar", color = 0x7EC8F5 },
+      { name = "Guitar", color = 0x1F3FA8 },
+      { name = "Keyboard", color = 0x7A2BC4 },
+      { name = "Sound FX", color = 0xC79BE0 },
+      { name = "Strings", color = 0x6B3E1E },
+      { name = "Woodwinds", color = 0xA06A3C },
+      { name = "Brass", color = 0xD4A017 },
+      { name = "Orchestral percussion", color = 0xC75A00 },
+      { name = "Choir", color = 0x00B5B8 },
+      { name = "Vocals", color = 0x2EAA3C },
+      { name = "Mix", color = 0x0A0A0A },
+      { name = "Live", color = 0xFFFFFF },
+  } },
+  { name = "Pastel", strips = {}, folders = {
+      { name = "Drums", color = 0xF2A6A0 },
+      { name = "Drum pad", color = 0xF7C4BB },
+      { name = "Percussion", color = 0xF9C99A },
+      { name = "Bass", color = 0xF6E6A0 },
+      { name = "Acoustic guitar", color = 0xBFE3F5 },
+      { name = "Guitar", color = 0x9DBDEB },
+      { name = "Keyboard", color = 0xBBA8E8 },
+      { name = "Sound FX", color = 0xE3B8E6 },
+      { name = "Strings", color = 0xD8B899 },
+      { name = "Woodwinds", color = 0xC9CFA0 },
+      { name = "Brass", color = 0xEBD08A },
+      { name = "Orchestral percussion", color = 0xE8AE8C },
+      { name = "Choir", color = 0xA0DDD6 },
+      { name = "Vocals", color = 0xA9DBA5 },
+      { name = "Mix", color = 0xAEB4BE },
+      { name = "Live", color = 0xE9ECF0 },
+      { name = "Miscellaneous", color = 0xCFC8C0 },
+  } },
+  { name = "RM Teal", strips = {}, folders = { -- accent of the RM plug-ins and theme, then lighter and lighter
+      { name = "Drums", color = 0x6CD9C7 },
+      { name = "Drum pad", color = 0x77DBCA },
+      { name = "Percussion", color = 0x81DECD },
+      { name = "Bass", color = 0x8AE0D1 },
+      { name = "Acoustic guitar", color = 0x93E2D4 },
+      { name = "Guitar", color = 0x9CE5D7 },
+      { name = "Keyboard", color = 0xA5E7DA },
+      { name = "Sound FX", color = 0xADE9DD },
+      { name = "Strings", color = 0xB5EBE1 },
+      { name = "Woodwinds", color = 0xBEEEE4 },
+      { name = "Brass", color = 0xC6F0E7 },
+      { name = "Orchestral percussion", color = 0xCDF2EB },
+      { name = "Choir", color = 0xD5F4EE },
+      { name = "Vocals", color = 0xDDF7F1 },
+      { name = "Mix", color = 0xE5F9F4 },
+      { name = "Live", color = 0xECFBF8 },
+      { name = "Miscellaneous", color = 0xF4FDFB },
+  } },
+  { name = "RM Orange", strips = {}, folders = { -- accent of the RM plug-ins and theme, then lighter and lighter
+      { name = "Drums", color = 0xFF941F },
+      { name = "Drum pad", color = 0xFF9B37 },
+      { name = "Percussion", color = 0xFFA249 },
+      { name = "Bass", color = 0xFFA858 },
+      { name = "Acoustic guitar", color = 0xFFAF66 },
+      { name = "Guitar", color = 0xFFB573 },
+      { name = "Keyboard", color = 0xFFBB80 },
+      { name = "Sound FX", color = 0xFFC28B },
+      { name = "Strings", color = 0xFFC897 },
+      { name = "Woodwinds", color = 0xFFCEA3 },
+      { name = "Brass", color = 0xFFD4AE },
+      { name = "Orchestral percussion", color = 0xFFDAB9 },
+      { name = "Choir", color = 0xFFE0C4 },
+      { name = "Vocals", color = 0xFFE6CF },
+      { name = "Mix", color = 0xFFECDA },
+      { name = "Live", color = 0xFFF2E5 },
+      { name = "Miscellaneous", color = 0xFFF8F0 },
+  } },
+  { name = "RM Grey", strips = {}, folders = { -- greys of the RM themes, from the lightest to near black
+      { name = "Drums", color = 0xEBECED },
+      { name = "Drum pad", color = 0xDBDCDD },
+      { name = "Percussion", color = 0xCCCDCE },
+      { name = "Bass", color = 0xBDBEBF },
+      { name = "Acoustic guitar", color = 0xAEAFB0 },
+      { name = "Guitar", color = 0x9FA0A1 },
+      { name = "Keyboard", color = 0x919192 },
+      { name = "Sound FX", color = 0x838384 },
+      { name = "Strings", color = 0x757576 },
+      { name = "Woodwinds", color = 0x676768 },
+      { name = "Brass", color = 0x5A5A5B },
+      { name = "Orchestral percussion", color = 0x4D4D4E },
+      { name = "Choir", color = 0x404041 },
+      { name = "Vocals", color = 0x343435 },
+      { name = "Mix", color = 0x282829 },
+      { name = "Live", color = 0x1D1D1E },
+      { name = "Miscellaneous", color = 0x121213 },
+  } },
+}
+COL.files = {}
+
+-- calls fn(object, folder name or nil, name, n) for each folder, then each strip;
+-- n = 1, 2... for several ones with the same name at the same place
+function COL.each(fn_folder, fn_strip)
+  local seen, fname = {}, {}
+  local function nth(k) seen[k] = (seen[k] or 0) + 1; return seen[k] end
+  for _, f in ipairs(folders) do
+    local nm = f.name or ""
+    fname[f.id] = nm
+    fn_folder(f, nil, nm, nth("f\t" .. nm:lower()))
+  end
+  for _, st in ipairs(strips) do
+    local fo, nm = st.folder and fname[st.folder] or "", st.name or ""
+    fn_strip(st, fo, nm, nth("s\t" .. fo:lower() .. "\t" .. nm:lower()))
+  end
+end
+
+function COL.snapshot(name)
+  local b = { format = "ReNo Mellow Strip Buddy colours", version = 1, name = name, folders = {}, strips = {} }
+  COL.each(function(f, _, nm, n)
+    if f.color then b.folders[#b.folders + 1] = { name = nm, n = n, color = f.color } end
+  end, function(st, fo, nm, n)
+    if st.color then b.strips[#b.strips + 1] = { folder = fo, name = nm, n = n, color = st.color } end
+  end)
+  return b
+end
+
+-- the colours in place are kept in data.colours_before (Undo last load)
+function COL.apply(b)
+  local before = COL.snapshot("Previous colours")
+  local mf, ms, nf, ns = {}, {}, 0, 0
+  local function put(m, k, e)
+    if math.type(e.color) == "integer" then m[k .. "\t" .. (e.n or 1)] = e.color & 0xFFFFFF end
+  end
+  for _, e in ipairs(b.folders) do put(mf, tostring(e.name):lower(), e) end
+  for _, e in ipairs(b.strips) do put(ms, tostring(e.folder or ""):lower() .. "\t" .. tostring(e.name):lower(), e) end
+  COL.each(function(f, _, nm, n)
+    f.color = mf[nm:lower() .. "\t" .. n]
+    if f.color then nf = nf + 1 end
+  end, function(st, fo, nm, n)
+    st.color = ms[fo:lower() .. "\t" .. nm:lower() .. "\t" .. n]
+    if st.color then ns = ns + 1 end
+  end)
+  data.colours_before = before
+  mark()
+  set_status(string.format("Colours \"%s\" loaded: %d folder(s), %d strip(s). To go back: Colour banks > Undo last load.",
+    b.name or "?", nf, ns), "ok")
+end
+
+function COL.path(name) return COL.DIR .. "/" .. name .. "." .. COL.EXT end
+
+function COL.refresh()
+  local t, i = {}, 0
+  reaper.EnumerateFiles(COL.DIR, -1) -- forget the cached list
+  while true do
+    local fn = reaper.EnumerateFiles(COL.DIR, i)
+    if not fn then break end
+    local nm = fn:match("^(.+)%." .. COL.EXT .. "$")
+    if nm then t[#t + 1] = nm end
+    i = i + 1
+  end
+  table.sort(t, function(a, b) return a:lower() < b:lower() end)
+  COL.files = t
+end
+
+function COL.load_file(name)
+  local f = io.open(COL.path(name), "r")
+  if not f then set_status("Could not read the colour bank \"" .. name .. "\".", "err") return end
+  local txt = f:read("a"); f:close()
+  local fn = load(txt, "colours", "t", {})
+  local ok, d = false, nil
+  if fn then ok, d = pcall(fn) end
+  local good = ok and type(d) == "table" and type(d.folders) == "table" and type(d.strips) == "table"
+  if good then
+    for _, l in ipairs({ d.folders, d.strips }) do
+      for _, e in ipairs(l) do if type(e) ~= "table" then good = false end end
+    end
+  end
+  if not good then set_status("\"" .. name .. "\" is not a Strip Buddy colour bank.", "err") return end
+  d.name = name
+  COL.apply(d)
+end
+
+function COL.write(name)
+  reaper.RecursiveCreateDirectory(COL.DIR, 0)
+  local f = io.open(COL.path(name), "w")
+  local ok = f and f:write("-- ReNo Mellow - Strip Buddy colour bank\nreturn ", ser(COL.snapshot(name)), "\n") ~= nil
+  if f then ok = f:close() and ok end
+  if ok then set_status("Colour bank \"" .. name .. "\" saved.", "ok")
+  else set_status("Could not write " .. COL.path(name), "err") end
+end
+
+function COL.save_as(name)
+  name = safe_filename(name)
+  for _, b in ipairs(COL.BUILTIN) do
+    if b.name:lower() == name:lower() then
+      set_status("\"" .. b.name .. "\" is a built-in bank: choose another name.", "err") return
+    end
+  end
+  if reaper.file_exists(COL.path(name)) then
+    COL.ask = { text = "Replace the colour bank \"" .. name .. "\"?", button = "Replace", run = function() COL.write(name) end }
+  else
+    COL.write(name)
+  end
+end
+
+function COL.bank_button()
+  if ImGui.Button(ctx, "Colour banks...") then COL.refresh(); ImGui.OpenPopup(ctx, "colour_banks") end
+  if ImGui.IsItemHovered(ctx) then
+    ImGui.SetTooltip(ctx, "Load or save the colours of all the folders and strips.")
+  end
+  if not ImGui.BeginPopup(ctx, "colour_banks") then return end
+  ImGui.TextDisabled(ctx, "Load (replaces all the colours):")
+  for k, b in ipairs(COL.BUILTIN) do
+    if ImGui.MenuItem(ctx, b.name .. "##cb" .. k) then COL.apply(b) end
+  end
+  if #COL.files > 0 then ImGui.SeparatorText(ctx, "My banks") end
+  for k, nm in ipairs(COL.files) do
+    if ImGui.MenuItem(ctx, GRP.label(nm) .. "##cf" .. k) then COL.load_file(nm) end
+  end
+  ImGui.Separator(ctx)
+  if ImGui.MenuItem(ctx, "Save current colours as...") then COL.open_save, COL.save_buf = true, "" end
+  if #COL.files > 0 and ImGui.BeginMenu(ctx, "Delete a bank") then
+    for k, nm in ipairs(COL.files) do
+      if ImGui.MenuItem(ctx, GRP.label(nm) .. "##cd" .. k) then
+        COL.ask = { text = "Delete the colour bank \"" .. nm .. "\"?\nThe colours of your strips do not change.", button = "Delete",
+          run = function()
+            if os.remove(COL.path(nm)) then set_status("Colour bank \"" .. nm .. "\" deleted.", "ok")
+            else set_status("Could not delete " .. COL.path(nm), "err") end
+          end }
+      end
+    end
+    ImGui.EndMenu(ctx)
+  end
+  if ImGui.MenuItem(ctx, "Undo last load", nil, false, type(data.colours_before) == "table") then
+    COL.apply(data.colours_before)
+  end
+  ImGui.EndPopup(ctx)
+end
+
+function COL.modals(name_modal)
+  COL.save_buf = name_modal("Save colour bank", COL.open_save, COL.save_buf or "", COL.save_as)
+  COL.open_save = false
+  if COL.ask then COL.asked, COL.ask = COL.ask, nil; ImGui.OpenPopup(ctx, "Colour bank") end
+  if ImGui.BeginPopupModal(ctx, "Colour bank", nil, ImGui.WindowFlags_AlwaysAutoResize) then
+    local q = COL.asked or { text = "", button = "OK", run = function() end }
+    ImGui.Text(ctx, q.text)
+    if ImGui.Button(ctx, q.button, 80) then q.run(); ImGui.CloseCurrentPopup(ctx) end
+    ImGui.SameLine(ctx)
+    if ImGui.Button(ctx, "Cancel", 80) then ImGui.CloseCurrentPopup(ctx) end
     ImGui.EndPopup(ctx)
   end
 end
@@ -2363,6 +2717,8 @@ local function draw_setup_tab()
   for _, st in ipairs(strips) do if row_visible(st) then nvis = nvis + 1 end end
   ImGui.SameLine(ctx)
   ImGui.TextDisabled(ctx, nvis .. " / " .. #strips .. " strips shown")
+  ImGui.SameLine(ctx)
+  COL.bank_button()
   if fchanged then -- hidden rows leave the selection
     for st in pairs(sel_rows) do if not row_visible(st) then sel_rows[st] = nil end end
   end
@@ -2447,6 +2803,7 @@ end
 
 local function draw_modals()
   draw_folder_modals()
+  COL.modals(name_modal)
   draw_import_modal()
   draw_clear_modal()
   if open_rename then ImGui.OpenPopup(ctx, "Rename strip"); open_rename = false end
