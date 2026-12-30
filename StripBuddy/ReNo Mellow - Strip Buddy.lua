@@ -1,8 +1,8 @@
 -- @description Strip Buddy (track presets window)
 -- @author ReNo Mellow
--- @version 1.35
+-- @version 1.36
 -- @about Fenêtre à 2 onglets : appliquer ses « strips » favoris aux pistes sélectionnées (nom, tag, couleur, icône, layout, entrée / record output, sorties, pan mode, metering, FX chain, FX d'entrée, board de Board Buddy, enveloppes, items, normalisation, groupe) et les configurer. Nécessite ReaImGui.
--- @changelog Couleur par folder : les strips sans couleur prennent celle de leur folder ; banques de couleurs (folders + strips) à charger et à sauver, avec 6 banques fournies (No colour, ReNo, Pastel, RM Teal, RM Orange, RM Grey) et annulation du dernier chargement
+-- @changelog Charger une banque de couleurs met aussi à jour les pistes du projet ouvert qui viennent d'un strip (retrouvées par le strip appliqué, le nom ou les tags), en une seule annulation ; banque ReNo : Mix en blanc, Live en noir, Miscellaneous en gris moyen
 -- @provides
 --   [main] ReNo Mellow - Strip Buddy - Display.lua
 --   [data] Data/toolbar_icons/ReNo_StripBuddy.png > toolbar_icons/ReNo_StripBuddy.png
@@ -148,7 +148,7 @@
 -- ReaImGui check
 --------------------------------------------------------------------------------
 local SCRIPT_TITLE = "ReNo Mellow - Strip Buddy"
-local VERSION = "1.35"
+local VERSION = "1.36"
 
 if not reaper.ImGui_GetBuiltinPath then
   reaper.MB("This script needs the ReaImGui extension.\n\n" ..
@@ -415,8 +415,13 @@ function COL.resolved(s)
   local o = {}
   for k, v in pairs(s) do o[k] = v end
   o.color = COL.of(s)
+  o.ref = COL.ref(s)
   return o
 end
+
+-- the strip applied to a track is noted in the track (saved with the project)
+COL.TRACK_KEY = "P_EXT:ReNo_StripBuddy"
+function COL.ref(s) return (s.folder or "") .. "\t" .. (s.name or "") end
 
 --------------------------------------------------------------------------------
 -- Storage (Data/ReNo_StripBuddy/strips.lua)
@@ -938,6 +943,7 @@ local function apply_strip(s)
       if t1 then name = trim(base .. " [" .. t1 .. "]" .. (t2 and ("[" .. t2 .. "]") or "")) end
       reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", name, true)
     end
+    if s.ref then reaper.GetSetMediaTrackInfo_String(tr, COL.TRACK_KEY, s.ref, true) end
     -- 4 : colour
     if s.color then
       local r, g, b = rgb_split(s.color)
@@ -1375,7 +1381,7 @@ local function do_apply_color_tags(i)
   if not (COL.of(s) or s.tag or s.tag2 or s.icon) then
     set_status("This strip has no tag, colour or icon.", "warn") return
   end
-  local part = { name = (s.name or "") .. " (tags, colour and icon)", color = COL.of(s), tag = s.tag, tag2 = s.tag2, icon = s.icon }
+  local part = { name = (s.name or "") .. " (tags, colour and icon)", color = COL.of(s), tag = s.tag, tag2 = s.tag2, icon = s.icon, ref = COL.ref(s) }
   local ok, msg, w = apply_strip(part)
   set_status(msg, (not ok and "err") or (w and "warn") or "ok")
 end
@@ -2366,7 +2372,7 @@ COL.DIR = DATA_DIR .. "/ColourBanks"
 COL.EXT = "rncolors"
 COL.BUILTIN = {
   { name = "No colour", folders = {}, strips = {} },
-  { name = "ReNo", strips = {}, folders = { -- Mix is a near black: pure black can mean "no colour"
+  { name = "ReNo", strips = {}, folders = { -- Live is a near black: pure black can mean "no colour"
       { name = "Drums", color = 0xD81E1E },
       { name = "Drum pad", color = 0xE8706A },
       { name = "Percussion", color = 0xFF8C1A },
@@ -2381,8 +2387,9 @@ COL.BUILTIN = {
       { name = "Orchestral percussion", color = 0xC75A00 },
       { name = "Choir", color = 0x00B5B8 },
       { name = "Vocals", color = 0x2EAA3C },
-      { name = "Mix", color = 0x0A0A0A },
-      { name = "Live", color = 0xFFFFFF },
+      { name = "Mix", color = 0xFFFFFF },
+      { name = "Live", color = 0x0A0A0A },
+      { name = "Miscellaneous", color = 0x808080 },
   } },
   { name = "Pastel", strips = {}, folders = {
       { name = "Drums", color = 0xF2A6A0 },
@@ -2489,6 +2496,58 @@ function COL.snapshot(name)
   return b
 end
 
+-- strip a track comes from: the strip noted in the track, else the same name and tags,
+-- else the same tags (track renamed by hand). nil = not a Strip Buddy track, left alone.
+function COL.strip_of_track(tr)
+  local _, name = reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "", false)
+  local _, ref = reaper.GetSetMediaTrackInfo_String(tr, COL.TRACK_KEY, "", false)
+  local base, t1, t2 = split_tags(name or "")
+  if ref and ref ~= "" then
+    for _, st in ipairs(strips) do -- not trusted when the track was given another tag since
+      if COL.ref(st) == ref and (not st.tag or st.tag == t1) then return st end
+    end
+  end
+  local short = base:gsub("%s+%d+$", "") -- "Tom 2" -> "Tom" (several tracks at once)
+  local by_tags, by_tag
+  for _, st in ipairs(strips) do
+    if st.tag == t1 and st.tag2 == t2 then
+      if st.track_name and (st.track_name == base or st.track_name == short) then return st end
+      if t1 then by_tags = by_tags or st end
+    elseif t1 and st.tag == t1 then
+      by_tag = by_tag or st
+    end
+  end
+  return by_tags or by_tag
+end
+
+-- gives the tracks of the open project the colour of their strip; returns the number changed
+function COL.recolour_tracks(label)
+  local todo = {}
+  for i = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, i)
+    local st = COL.strip_of_track(tr)
+    if st then
+      local c, want = COL.of(st), 0
+      if c then
+        local r, g, b = rgb_split(c)
+        want = reaper.ColorToNative(r, g, b) | 0x1000000
+      end
+      local cur = math.floor(reaper.GetMediaTrackInfo_Value(tr, "I_CUSTOMCOLOR"))
+      if cur & 0x1000000 == 0 then cur = 0 end -- no custom colour in use
+      if cur ~= want then todo[#todo + 1] = { tr = tr, want = want } end
+    end
+  end
+  if #todo == 0 then return 0 end
+  reaper.Undo_BeginBlock()
+  reaper.PreventUIRefresh(1)
+  for _, t in ipairs(todo) do reaper.SetMediaTrackInfo_Value(t.tr, "I_CUSTOMCOLOR", t.want) end
+  reaper.PreventUIRefresh(-1)
+  reaper.TrackList_AdjustWindows(false)
+  reaper.UpdateArrange()
+  reaper.Undo_EndBlock("Strip Buddy: colours \"" .. label .. "\"", -1)
+  return #todo
+end
+
 -- the colours in place are kept in data.colours_before (Undo last load)
 function COL.apply(b)
   local before = COL.snapshot("Previous colours")
@@ -2507,8 +2566,9 @@ function COL.apply(b)
   end)
   data.colours_before = before
   mark()
-  set_status(string.format("Colours \"%s\" loaded: %d folder(s), %d strip(s). To go back: Colour banks > Undo last load.",
-    b.name or "?", nf, ns), "ok")
+  local nt = COL.recolour_tracks(b.name or "?")
+  set_status(string.format("Colours \"%s\" loaded: %d folder(s), %d strip(s), %d track(s) updated. To go back: Colour banks > Undo last load.",
+    b.name or "?", nf, ns, nt), "ok")
 end
 
 function COL.path(name) return COL.DIR .. "/" .. name .. "." .. COL.EXT end
@@ -2571,7 +2631,7 @@ end
 function COL.bank_button()
   if ImGui.Button(ctx, "Colour banks...") then COL.refresh(); ImGui.OpenPopup(ctx, "colour_banks") end
   if ImGui.IsItemHovered(ctx) then
-    ImGui.SetTooltip(ctx, "Load or save the colours of all the folders and strips.")
+    ImGui.SetTooltip(ctx, "Load or save the colours of all the folders and strips.\nLoading a bank also updates the tracks of the open project that come from a strip.")
   end
   if not ImGui.BeginPopup(ctx, "colour_banks") then return end
   ImGui.TextDisabled(ctx, "Load (replaces all the colours):")
